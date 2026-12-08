@@ -67,6 +67,10 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(JSON.parse(String(co2 && co2.val))).to.be.an('array').that.is.not.empty;
                 const missing = await harness.states.getStateAsync('energypriceforecast.0.price.publishedMissing');
                 expect(missing && missing.val).to.be.a('boolean');
+                // DE is one of the markets with the spike hint. On most days
+                // nothing is marked and the list is empty.
+                const periods = await harness.states.getStateAsync('energypriceforecast.0.price.spikePeriods');
+                expect(JSON.parse(String(periods && periods.val))).to.be.an('array');
                 // The plan is off by default and then has no states at all.
                 const plan = await harness.objects.getObjectAsync('energypriceforecast.0.plan.cheapestHours.json');
                 expect(plan).to.not.be.ok;

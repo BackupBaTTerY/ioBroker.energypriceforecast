@@ -1,6 +1,6 @@
 {
     "name": "iobroker.energypriceforecast",
-    "version": "0.1.4",
+    "version": "0.2.0",
     "description": "Electricity price and CO2 forecast up to 120 h beyond day-ahead for 37 European markets",
     "author": {
         "name": "BackupBaTTerY",

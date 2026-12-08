@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "energypriceforecast",
-        "version": "0.1.4",
+        "version": "0.2.0",
         "news": {
+            "0.2.0": {
+                "en": "Cheapest hours plan; current price, window flags and plan follow the clock every quarter hour; CO2 series; price spike hint; setting for tariffs billed by the hour",
+                "de": "Plan der günstigsten Stunden; aktueller Preis, Fenster-Status und Plan folgen der Uhr im Viertelstundentakt; CO2-Reihe; Hinweis auf mögliche Preisspitzen; Einstellung für stündlich abgerechnete Tarife",
+                "ru": "План самых дешёвых часов; текущая цена, состояние окон и план обновляются каждые четверть часа; ряд CO2; подсказка о возможных скачках цены; настройка для тарифов с почасовым расчётом",
+                "pt": "Plano das horas mais baratas; preço atual, estado das janelas e plano seguem o relógio a cada quarto de hora; série de CO2; aviso de possíveis picos de preço; definição para tarifários faturados à hora",
+                "nl": "Plan van de goedkoopste uren; huidige prijs, status van de tijdvakken en plan volgen de klok per kwartier; CO2-reeks; hint voor mogelijke prijspieken; instelling voor tarieven die per uur afrekenen",
+                "fr": "Plan des heures les moins chères ; prix actuel, état des fenêtres et plan suivent l'horloge chaque quart d'heure ; série CO2 ; indication de pics de prix possibles ; réglage pour les tarifs facturés à l'heure",
+                "it": "Piano delle ore più economiche; prezzo attuale, stato delle finestre e piano seguono l'orologio ogni quarto d'ora; serie CO2; indicazione di possibili picchi di prezzo; impostazione per tariffe fatturate all'ora",
+                "es": "Plan de las horas más baratas; precio actual, estado de las ventanas y plan siguen el reloj cada cuarto de hora; serie de CO2; aviso de posibles picos de precio; ajuste para tarifas facturadas por hora",
+                "pl": "Plan najtańszych godzin; aktualna cena, stan okien i plan podążają za zegarem co kwadrans; szereg CO2; wskazówka o możliwych skokach cen; ustawienie dla taryf rozliczanych godzinowo",
+                "uk": "План найдешевших годин; поточна ціна, стан вікон і план оновлюються щочверть години; ряд CO2; підказка про можливі стрибки ціни; налаштування для тарифів із погодинним розрахунком",
+                "zh-cn": "最便宜小时计划；当前价格、时段状态和计划每一刻钟随时钟更新；二氧化碳序列；价格高峰提示；按小时结算电价的设置"
+            },
             "0.1.4": {
                 "en": "Hungary (HU), Slovenia (SI) and Croatia (HR) as new markets",
                 "de": "Ungarn (HU), Slowenien (SI) und Kroatien (HR) als neue Märkte",

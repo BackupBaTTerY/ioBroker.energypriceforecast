@@ -180,9 +180,13 @@ as it reaches.
 | `info.connection` | Last update succeeded |
 | `info.apiKeyState` | `missing` for public access, `valid` with a key, otherwise why the key was refused |
 
-Forecast values for a whole hour are repeated over its four quarters, never
-interpolated: the model forecasts hours, and inventing values in between
-would change what an automation sees.
+Published prices come in their own 15-minute slots and are never changed.
+The forecast is made for whole hours. Beyond the published prices the API
+draws a straight line from the middle of one forecast hour to the middle of
+the next and reports each quarter hour's value on that line, so the series
+has no artificial step at every full hour. The four quarters of a forecast
+hour therefore need not average exactly to the hourly forecast. With a tariff
+billed by the hour the series holds whole hours instead.
 
 The plan states exist only while the plan is switched on, the spike states
 only in the markets that have the hint.
@@ -277,11 +281,12 @@ The adapter is in testing. Feedback is collected in the
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.2.0 (2026-12-08)
 
 - Cheapest hours plan: the N cheapest hours of every day or other block, need not be contiguous
 - The current price, the window flags and the plan follow the clock at every quarter hour, without waiting for the next poll
 - New states: `co2.json` (CO2 series), `price.publishedMissing`, `combined.bestWindow.active` and the price spike hint
+- Forecast quarter hours in `forecast.json` lie on a straight line between the hourly forecast values instead of repeating them
 - `price.current` is now the price of the running quarter hour instead of the average of the hour; a new setting keeps whole hours for tariffs that bill by the hour
 - Example scripts for the JavaScript adapter in the README
 
