@@ -218,6 +218,26 @@
             "xl": 4,
             "newLine": true
         },
+        "billingInterval": {
+            "type": "select",
+            "label": "Your tariff bills per",
+            "help": "Choose hour if your supplier charges the average price of each hour. The current price and the price series then come in whole hours.",
+            "options": [
+                {
+                    "label": "Quarter hour",
+                    "value": "quarter"
+                },
+                {
+                    "label": "Hour",
+                    "value": "hour"
+                }
+            ],
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
         "retailHeader": {
             "type": "header",
             "text": "Household price",
@@ -294,6 +314,54 @@
             "max": 100,
             "step": 0.0001,
             "hidden": "data.priceBasis !== 'formula'",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "planHeader": {
+            "type": "header",
+            "text": "Cheapest hours plan",
+            "size": 4,
+            "newLine": true
+        },
+        "cheapestHoursCount": {
+            "type": "number",
+            "label": "Number of cheapest hours",
+            "help": "0 = off. In every block the adapter picks this many of the cheapest hours, e.g. for a heat pump or a water heater. They need not be contiguous.",
+            "min": 0,
+            "max": 24,
+            "step": 1,
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4,
+            "newLine": true
+        },
+        "cheapestHoursBlockHours": {
+            "type": "number",
+            "label": "Block length (hours)",
+            "help": "24 = every day. The hours are picked anew for each block.",
+            "min": 2,
+            "max": 120,
+            "step": 1,
+            "hidden": "!(data.cheapestHoursCount > 0)",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "cheapestHoursStartHour": {
+            "type": "number",
+            "label": "Block starts at (hour)",
+            "help": "Local time of the market, 0 to 23",
+            "min": 0,
+            "max": 23,
+            "step": 1,
+            "hidden": "!(data.cheapestHoursCount > 0)",
             "xs": 12,
             "sm": 12,
             "md": 6,

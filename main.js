@@ -4,6 +4,9 @@ const utils = require('@iobroker/adapter-core');
 const { ApiError, REJECTED_API_KEY_STATES, fetchSummary, fetchPrices } = require('./lib/api');
 const { CHANNELS, STATES, appliesTo, extractValues, resolveUnit, unitsFrom } = require('./lib/states');
 const { resolveRetailSettings, applyFormula } = require('./lib/retail');
+const { liveValues, spikeHintOffered } = require('./lib/live');
+const { updatePlan, planStatus, serializePlan, parsePlan } = require('./lib/plan');
+const { blockContaining, floorQuarter, untilNextQuarter, isTimeZone } = require('./lib/time');
 const { version } = require('./package.json');
 
 const HORIZON_OPTIONS = [24, 48, 72, 120];
@@ -15,6 +18,14 @@ const DEFAULT_INTERVAL_MINUTES = 30;
 // Spread the installations over the minute instead of letting every one of
 // them poll at the same second after a restart wave.
 const MAX_JITTER_MS = 60_000;
+// The clock-dependent states are refreshed just after every quarter hour,
+// from the last response and without a request.
+const TICK_DELAY_MS = 1_500;
+const MAX_PLAN_HOURS = 24;
+const MIN_PLAN_BLOCK_HOURS = 2;
+const MAX_PLAN_BLOCK_HOURS = 120;
+const DEFAULT_PLAN_BLOCK_HOURS = 24;
+const PLAN_JSON_ID = 'plan.cheapestHours.json';
 
 /**
  * @param {unknown} value
@@ -37,9 +48,17 @@ class EnergyPriceForecast extends utils.Adapter {
     constructor(options = {}) {
         super({ ...options, name: 'energypriceforecast' });
         this.pollTimer = null;
+        this.tickTimer = null;
         /** unit last written per state */
         this.writtenUnits = {};
         this.lastApiKeyState = null;
+        /** the last poll's responses, with the user's formula applied */
+        this.last = { summary: undefined, prices: undefined };
+        /** the cheapest-hours plan of the running block */
+        this.plan = null;
+        this.planWarned = false;
+        /** whether the spike states exist; undefined until the first series arrived */
+        this.spikeStates = undefined;
         this.on('ready', this.onReady.bind(this));
         this.on('unload', this.onUnload.bind(this));
     }
@@ -57,10 +76,25 @@ class EnergyPriceForecast extends utils.Adapter {
         if (retail.problem) {
             this.log.warn(retail.problem);
         }
+        const planCount = clampInt(this.config.cheapestHoursCount, 0, MAX_PLAN_HOURS, 0);
         this.settings = {
             market,
             horizonHours: HORIZON_OPTIONS.includes(horizonHours) ? horizonHours : DEFAULT_HORIZON_HOURS,
             windowHours: clampInt(this.config.windowHours, 1, 24, DEFAULT_WINDOW_HOURS),
+            hourlyBilling: this.config.billingInterval === 'hour',
+            plan:
+                planCount > 0
+                    ? {
+                          count: planCount,
+                          blockHours: clampInt(
+                              this.config.cheapestHoursBlockHours,
+                              MIN_PLAN_BLOCK_HOURS,
+                              MAX_PLAN_BLOCK_HOURS,
+                              DEFAULT_PLAN_BLOCK_HOURS,
+                          ),
+                          startHour: clampInt(this.config.cheapestHoursStartHour, 0, 23, 0),
+                      }
+                    : null,
             retail,
             // Decrypted by js-controller, see encryptedNative in io-package.json.
             apiKey: String(this.config.apiKey || '').trim(),
@@ -75,7 +109,31 @@ class EnergyPriceForecast extends utils.Adapter {
             ) * 60_000;
 
         await this.createObjects();
+        if (this.settings.plan) {
+            // A plan is kept for its whole block, across restarts too.
+            this.plan = parsePlan((await this.getStateAsync(PLAN_JSON_ID))?.val);
+        }
         await this.poll();
+        this.scheduleTick();
+    }
+
+    /**
+     * What makes a stored plan stale when it changes: the plan's own
+     * settings and everything the prices it was picked from depend on.
+     */
+    planKey() {
+        const { market, plan, retail, hourlyBilling } = this.settings;
+        return [
+            market,
+            plan.count,
+            plan.blockHours,
+            plan.startHour,
+            hourlyBilling ? 'hour' : 'quarter',
+            retail.basis,
+            retail.postalCode ?? '',
+            retail.factor ?? '',
+            retail.surcharge ?? '',
+        ].join('|');
     }
 
     async createObjects() {
@@ -83,23 +141,61 @@ class EnergyPriceForecast extends utils.Adapter {
             await this.extendObjectAsync(id, { type: 'channel', common: { name }, native: {} });
         }
         for (const [id, state] of Object.entries(STATES)) {
-            if (!appliesTo(id, this.settings.retail.basis)) {
-                // Left over from another price basis; an empty state would
-                // only suggest a value that is never coming.
+            if (state.spike) {
+                // Whether the API offers the hint for this market is only
+                // known from its response, see syncSpikeObjects.
+                continue;
+            }
+            if (!appliesTo(id, { basis: this.settings.retail.basis, plan: !!this.settings.plan })) {
+                // Left over from other settings; an empty state would only
+                // suggest a value that is never coming.
                 await this.delObjectAsync(id).catch(() => undefined);
                 continue;
             }
-            await this.extendObjectAsync(id, {
-                type: 'state',
-                common: {
-                    name: state.name,
-                    type: state.type,
-                    role: state.role,
-                    read: true,
-                    write: false,
-                },
-                native: {},
-            });
+            await this.createStateObject(id);
+        }
+    }
+
+    /**
+     * @param {string} id state id below the instance
+     */
+    async createStateObject(id) {
+        const state = STATES[id];
+        await this.extendObjectAsync(id, {
+            type: 'state',
+            common: {
+                name: state.name,
+                type: state.type,
+                role: state.role,
+                read: true,
+                write: false,
+            },
+            native: {},
+        });
+    }
+
+    /**
+     * The spike states exist only where the API offers the hint - a handful
+     * of markets. They are created when a series first carries it and
+     * removed when one says it is not available, e.g. after a market change.
+     *
+     * @param {any} prices /iobroker/prices response
+     */
+    async syncSpikeObjects(prices) {
+        const offered = spikeHintOffered(prices);
+        if (offered === this.spikeStates) {
+            return;
+        }
+        this.spikeStates = offered;
+        for (const [id, state] of Object.entries(STATES)) {
+            if (!state.spike) {
+                continue;
+            }
+            if (offered) {
+                await this.createStateObject(id);
+            } else {
+                await this.delObjectAsync(id).catch(() => undefined);
+            }
         }
     }
 
@@ -120,7 +216,17 @@ class EnergyPriceForecast extends utils.Adapter {
             if (retail.basis === 'formula') {
                 ({ summary, prices } = applyFormula(summary, prices, retail.factor, retail.surcharge));
             }
-            await this.writeValues(summary, prices);
+            // A failed series request keeps the last series: it still covers
+            // the present, which is all the quarter-hour refresh needs.
+            this.last = { summary, prices: prices || this.last.prices };
+            if (prices) {
+                await this.syncSpikeObjects(prices);
+            }
+            this.warnAboutPlanBlock(summary.meta?.used_horizon_hours);
+            await this.writeValues({
+                ...extractValues(summary, prices, retail),
+                ...this.valuesForNow(Date.now()),
+            });
             await this.setState('info.connection', true, true);
         } catch (error) {
             const reason = error instanceof ApiError ? error.message : `Unexpected error: ${error.stack || error}`;
@@ -152,12 +258,85 @@ class EnergyPriceForecast extends utils.Adapter {
     }
 
     /**
-     * @param {any} summary
-     * @param {any} [prices]
+     * A plan block longer than the served horizon can never be priced end
+     * to end, so it would stay without a plan. Said once, not on every poll.
+     *
+     * @param {unknown} usedHorizonHours
      */
-    async writeValues(summary, prices) {
-        const units = unitsFrom(summary);
-        for (const [id, value] of Object.entries(extractValues(summary, prices, this.settings.retail))) {
+    warnAboutPlanBlock(usedHorizonHours) {
+        const { plan } = this.settings;
+        if (!plan || this.planWarned || typeof usedHorizonHours !== 'number') {
+            return;
+        }
+        if (plan.blockHours > usedHorizonHours) {
+            this.planWarned = true;
+            this.log.warn(
+                `The cheapest-hours plan covers blocks of ${plan.blockHours} h, but the API serves ${usedHorizonHours} h of prices. A plan needs prices for its whole block; choose a shorter block or a longer horizon.`,
+            );
+        }
+    }
+
+    /**
+     * The clock-dependent states at `nowMs`, from the last poll's responses.
+     *
+     * @param {number} nowMs
+     * @returns {Record<string, any>}
+     */
+    valuesForNow(nowMs) {
+        const { summary, prices } = this.last;
+        if (!summary) {
+            return {};
+        }
+        const values = liveValues(summary, prices, nowMs);
+        const { plan } = this.settings;
+        if (plan && prices) {
+            // Blocks follow the market's clock, not the host's: many hosts
+            // run on UTC.
+            const timeZone = isTimeZone(summary.timezone)
+                ? summary.timezone
+                : Intl.DateTimeFormat().resolvedOptions().timeZone;
+            const block = blockContaining(nowMs, plan.startHour, plan.blockHours, timeZone);
+            this.plan = updatePlan(this.plan, {
+                key: this.planKey(),
+                entries: prices.entries,
+                count: plan.count,
+                blockStart: block.start,
+                blockEnd: block.end,
+                // The running quarter hour counts as still on offer.
+                nowMs: floorQuarter(nowMs),
+            });
+            const status = planStatus(this.plan, nowMs);
+            values['plan.cheapestHours.active'] = status.active;
+            values['plan.cheapestHours.nextStart'] = status.nextStart;
+            values['plan.cheapestHours.average'] = status.average;
+            values['plan.cheapestHours.savingPercent'] = status.savingPercent;
+            values['plan.cheapestHours.settled'] = status.settled;
+            values[PLAN_JSON_ID] = serializePlan(this.plan);
+        }
+        return values;
+    }
+
+    scheduleTick() {
+        this.tickTimer = this.setTimeout(() => this.tick(), untilNextQuarter(Date.now()) + TICK_DELAY_MS);
+    }
+
+    async tick() {
+        this.tickTimer = null;
+        try {
+            await this.writeValues(this.valuesForNow(Date.now()));
+        } catch (error) {
+            this.log.warn(`Quarter-hour refresh failed: ${error.stack || error}`);
+        } finally {
+            this.scheduleTick();
+        }
+    }
+
+    /**
+     * @param {Record<string, any>} values state id below the instance -> value
+     */
+    async writeValues(values) {
+        const units = unitsFrom(this.last.summary || {});
+        for (const [id, value] of Object.entries(values)) {
             const unit = resolveUnit(STATES[id].unit, units);
             if (unit !== this.writtenUnits[id]) {
                 await this.extendObjectAsync(id, { common: { unit } });
@@ -174,6 +353,9 @@ class EnergyPriceForecast extends utils.Adapter {
         try {
             if (this.pollTimer) {
                 this.clearTimeout(this.pollTimer);
+            }
+            if (this.tickTimer) {
+                this.clearTimeout(this.tickTimer);
             }
         } finally {
             callback();

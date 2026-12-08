@@ -62,6 +62,52 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(JSON.parse(String(series && series.val))).to.be.an('array').that.is.not.empty;
                 const unit = await harness.objects.getObjectAsync('energypriceforecast.0.price.current');
                 expect(unit && unit.common.unit).to.equal('EUR/kWh');
+
+                const co2 = await harness.states.getStateAsync('energypriceforecast.0.co2.json');
+                expect(JSON.parse(String(co2 && co2.val))).to.be.an('array').that.is.not.empty;
+                const missing = await harness.states.getStateAsync('energypriceforecast.0.price.publishedMissing');
+                expect(missing && missing.val).to.be.a('boolean');
+                // The plan is off by default and then has no states at all.
+                const plan = await harness.objects.getObjectAsync('energypriceforecast.0.plan.cheapestHours.json');
+                expect(plan).to.not.be.ok;
+            });
+        });
+
+        suite('cheapest-hours plan', getHarness => {
+            it('picks hours inside the running day', async function () {
+                this.timeout(60_000);
+                const harness = getHarness();
+                await harness.changeAdapterConfig('energypriceforecast', {
+                    native: {
+                        market: 'DE',
+                        horizonHours: 48,
+                        windowHours: 4,
+                        intervalMinutes: 30,
+                        cheapestHoursCount: 6,
+                        cheapestHoursBlockHours: 24,
+                        cheapestHoursStartHour: 0,
+                    },
+                });
+                await harness.startAdapterAndWait();
+                await new Promise(resolve => setTimeout(resolve, 15_000));
+
+                const json = await harness.states.getStateAsync('energypriceforecast.0.plan.cheapestHours.json');
+                const plan = JSON.parse(String(json && json.val));
+                // Late in the day fewer than six hours are left to pick from.
+                expect(plan.hours).to.be.an('array').that.is.not.empty;
+                expect(plan.hours.length).to.be.at.most(6);
+                const blockHours = (Date.parse(plan.blockEnd) - Date.parse(plan.blockStart)) / 3_600_000;
+                expect(blockHours).to.be.within(23, 25);
+                for (const hour of plan.hours) {
+                    expect(Date.parse(hour.start)).to.be.at.least(Date.parse(plan.blockStart));
+                    expect(Date.parse(hour.end)).to.be.at.most(Date.parse(plan.blockEnd));
+                }
+                const average = await harness.states.getStateAsync('energypriceforecast.0.plan.cheapestHours.average');
+                expect(average && average.val).to.be.a('number');
+                const object = await harness.objects.getObjectAsync('energypriceforecast.0.plan.cheapestHours.average');
+                expect(object && object.common.unit).to.equal('EUR/kWh');
+                const active = await harness.states.getStateAsync('energypriceforecast.0.plan.cheapestHours.active');
+                expect(active && active.val).to.be.a('boolean');
             });
         });
 
@@ -77,6 +123,9 @@ tests.integration(path.join(__dirname, '..'), {
                         intervalMinutes: 30,
                         priceBasis: 'estimate',
                         postalCode: '10115',
+                        // With the plan on, the object export for the
+                        // repository review covers every state there is.
+                        cheapestHoursCount: 6,
                     },
                 });
                 await harness.startAdapterAndWait();

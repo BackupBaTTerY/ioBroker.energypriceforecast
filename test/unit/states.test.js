@@ -3,12 +3,14 @@
 const { expect } = require('chai');
 const summary = require('../fixtures/summary_de.json');
 const prices = require('../fixtures/prices_de.json');
+const summaryWithSeries = require('../fixtures/summary_de_series.json');
 const { STATES, CHANNELS, appliesTo, extractValues, resolveUnit, unitsFrom } = require('../../lib/states');
 
 describe('state mapping', () => {
     it('reads every state from a real DE response', () => {
         const values = extractValues(summary, prices);
         expect(Object.keys(values)).to.have.members(Object.keys(STATES).filter(id => appliesTo(id, 'base')));
+        expect(Object.keys(values).filter(id => id.startsWith('plan.') || id.includes('spike'))).to.deep.equal([]);
         expect(values['price.current']).to.equal(summary.price.current.value);
         expect(values['price.bestWindow.start']).to.equal(summary.price.best_window.start);
         expect(values['price.bestWindow.active']).to.equal(summary.price.best_window.is_active_now);
@@ -47,6 +49,38 @@ describe('state mapping', () => {
         const series = JSON.parse(extractValues(summary, prices)['forecast.json']);
         expect(series).to.have.length(prices.entries.length);
         expect(Object.keys(series[0])).to.have.members(['start', 'end', 'value', 'source']);
+    });
+
+    it('keeps the spike mark on the slots the API marks, and only there', () => {
+        const marked = {
+            ...prices,
+            entries: prices.entries.map((entry, index) => (index === 3 ? { ...entry, spike_possible: true } : entry)),
+        };
+        const series = JSON.parse(extractValues(summary, marked)['forecast.json']);
+        expect(series[3].spike_possible).to.equal(true);
+        expect(series.filter(entry => 'spike_possible' in entry)).to.have.length(1);
+    });
+
+    it('publishes the CO2 series the summary carries', () => {
+        const series = JSON.parse(extractValues(summaryWithSeries, prices)['co2.json']);
+        expect(series).to.have.length(summaryWithSeries.series.co2.length);
+        expect(Object.keys(series[0])).to.have.members(['start', 'end', 'value']);
+        // A response without the series leaves the state empty.
+        expect(extractValues(summary, prices)['co2.json']).to.equal(null);
+    });
+
+    it('creates the plan states only while the plan is switched on', () => {
+        const planStates = Object.keys(STATES).filter(id => id.startsWith('plan.'));
+        expect(planStates).to.have.length(6);
+        for (const id of planStates) {
+            expect(appliesTo(id, 'base'), id).to.equal(false);
+            expect(appliesTo(id, { basis: 'base', plan: false }), id).to.equal(false);
+            expect(appliesTo(id, { basis: 'estimate', plan: true }), id).to.equal(true);
+        }
+        expect(appliesTo('price.spikePossible', { basis: 'base', plan: true })).to.equal(false);
+        expect(appliesTo('price.spikePeriods', { basis: 'base', spike: true })).to.equal(true);
+        expect(appliesTo('retail.gridFee', { basis: 'base', plan: true })).to.equal(false);
+        expect(appliesTo('retail.gridFee', { basis: 'estimate', plan: false })).to.equal(true);
     });
 
     it('marks where the published day-ahead prices end and the forecast begins', () => {
