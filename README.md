@@ -61,7 +61,8 @@ history has been collected; an empty quality state is not a zero error.
 | Setting | Meaning |
 |---|---|
 | Market | Bidding zone. Germany and Luxembourg share one zone. |
-| Forecast horizon | 24, 48, 72 or 120 hours. Public access serves up to 48 h. |
+| Forecast model | Current model (default) or new model, see [Forecast model](#forecast-model). |
+| Forecast horizon | 24 to 240 hours. Public access serves up to 48 h; more than 120 h needs the new model. |
 | Window length | Hours the cheapest and greenest window should cover, 1–24. |
 | Update interval | 15–120 minutes, default 30. This is how often the API is asked; the current price and the window flags follow the clock in between, see [How current the states are](#how-current-the-states-are). |
 | Your tariff bills per | Quarter hour (default) or hour. Choose hour if your supplier charges the average price of each hour; the current price and the price series then come in whole hours. |
@@ -71,6 +72,32 @@ history has been collected; an empty quality state is not a zero error.
 | Number of cheapest hours | 0 = off. See [Cheapest hours plan](#cheapest-hours-plan). |
 | Block length, block start | The repeating block the hours are picked in. 24 hours from 0 o'clock = every calendar day. |
 | API key | Optional. Only needed for a horizon beyond 48 h. Stored encrypted. |
+
+## Forecast model
+
+There are two forecast models. The current one is the default and reaches up
+to 120 hours. The new one reaches up to 240 hours with an API key (48 hours
+without, as before) and adds:
+
+- an 80 % range around every forecast price: `value_low` and `value_high` in
+  `forecast.json`. Published prices and the forecast for today have none.
+  Single price spikes can lie far above the range.
+- `forecast.stale` and `forecast.notice` when the forecast is older than it
+  should be, and `co2.stale` for the CO2 forecast
+- `forecast.limitedFrom`, from where on the forecast is a rough level only
+- `forecast.attribution`, the source of the published prices. Name it
+  wherever you show them; its licence requires that.
+- `quality.byDay`, the mean error for each day ahead
+
+You choose the model in the instance settings, and the adapter never switches
+on its own. If the new model is not released yet or does not serve your
+market, the adapter says so once in the log, `info.connection` turns `false`
+and the states keep their last values until you choose the current model
+again.
+
+With the household price estimate or your own tariff the range contains all
+surcharges, like the price itself. The `quality` states describe the model
+you chose.
 
 ## Household price
 
@@ -167,18 +194,25 @@ as it reaches.
 | `plan.cheapestHours.savingPercent` | How far that lies below the average of the whole block |
 | `plan.cheapestHours.settled` | `true` once the plan rests on published prices and no longer changes |
 | `plan.cheapestHours.json` | The plan as `{blockStart, blockEnd, settled, blockAverage, hours: [{start, end, value}]}` |
-| `forecast.json` | Price series as `[{start, end, value, source}]` in 15-minute slots; a slot with a possible spike also has `spike_possible: true` |
+| `forecast.json` | Price series as `[{start, end, value, source}]` in 15-minute slots; a slot with a possible spike also has `spike_possible: true`, a forecast slot of the new model also `value_low` and `value_high` |
 | `forecast.lastDayAheadSlot` | Where published prices end and the forecast begins |
 | `forecast.end` | End of the series |
+| `forecast.issuedAt` | When the forecast was made (new model) |
+| `forecast.stale`, `forecast.notice` | `true` and a short text while the forecast is older than it should be (new model) |
+| `forecast.limitedFrom` | From this hour on the forecast is a rough level only; empty when the series ends before that (new model) |
+| `forecast.attribution` | Source of the published prices, to be named wherever they are shown (new model) |
+| `co2.stale` | `true` while the CO2 forecast is older than it should be (new model) |
 | `quality.windowExactHitDays` / `.windowEvaluatedDays` | Days in the last 30 on which the forecast found exactly the cheapest window |
 | `quality.windowWithinOneHourDays` | Days on which it was at most one hour off |
 | `quality.windowMeanExtraCost` | What following the forecast window cost on average compared with the true cheapest one |
 | `quality.hourlyMeanAbsError`, `quality.hourlyCorrelation` | Hourly accuracy over 30 days |
+| `quality.byDay` | Mean error by days ahead as `{ready, unit, periodStart, periodEnd, days: [{day, meanAbsError, lastWeekMeanAbsError, correlation, samples, roughLevelOnly}]}`. `lastWeekMeanAbsError` is how far off the price of the same hour a week earlier would have been. While `ready` is `false`, fewer than 30 days are in and the figures can still move a lot (new model) |
 | `retail.basis` | `base`, `estimate` or `formula` - what the price states contain |
 | `retail.gridArea`, `retail.gridFee`, `retail.supplierMarkup`, `retail.leviesAndTaxes`, `retail.vatPercent` | What the estimate is built from (ct/kWh, øre/kWh in DK and NO); only with the estimate |
 | `retail.factor`, `retail.surcharge` | Your own tariff; only with the own tariff |
 | `info.connection` | Last update succeeded |
 | `info.apiKeyState` | `missing` for public access, `valid` with a key, otherwise why the key was refused |
+| `info.model` | `current` or `new` - the forecast model the values come from |
 
 Published prices come in their own 15-minute slots and are never changed.
 The forecast is made for whole hours. Beyond the published prices the API
@@ -189,7 +223,8 @@ hour therefore need not average exactly to the hourly forecast. With a tariff
 billed by the hour the series holds whole hours instead.
 
 The plan states exist only while the plan is switched on, the spike states
-only in the markets that have the hint.
+only in the markets that have the hint and the states marked "new model" only
+while that model is chosen.
 
 ## Price spike hint
 
@@ -280,6 +315,12 @@ The adapter is in testing. Feedback is collected in the
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### **WORK IN PROGRESS**
+
+- New setting "Forecast model": the new model reaches up to 240 hours with an API key and adds an 80 % price range to `forecast.json`. The current model stays the default, and the adapter never switches on its own
+- New states with the new model: `forecast.issuedAt`, `forecast.stale`, `forecast.notice`, `forecast.limitedFrom`, `forecast.attribution`, `co2.stale` and `quality.byDay`
+- New state `info.model`
 
 ### 0.2.0 (2026-12-08)
 

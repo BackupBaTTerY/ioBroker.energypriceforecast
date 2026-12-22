@@ -159,6 +159,7 @@
     ],
     "native": {
         "market": "DE",
+        "forecastModel": "current",
         "horizonHours": 48,
         "windowHours": 4,
         "intervalMinutes": 30,

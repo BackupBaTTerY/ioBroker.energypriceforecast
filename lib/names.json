@@ -129,6 +129,19 @@
         "uk": "Інтенсивність CO2 за годинами у форматі JSON [{start, end, value}]",
         "zh-cn": "每小时二氧化碳强度的 JSON [{start, end, value}]"
     },
+    "co2.stale": {
+        "en": "CO2 forecast is outdated",
+        "de": "CO2-Prognose ist veraltet",
+        "ru": "Прогноз CO2 устарел",
+        "pt": "A previsão de CO2 está desatualizada",
+        "nl": "CO2-prognose is verouderd",
+        "fr": "La prévision CO2 est obsolète",
+        "it": "La previsione CO2 non è aggiornata",
+        "es": "La previsión de CO2 está desactualizada",
+        "pl": "Prognoza CO2 jest nieaktualna",
+        "uk": "Прогноз CO2 застарів",
+        "zh-cn": "二氧化碳预测已过期"
+    },
     "combined": {
         "en": "Price and CO2 combined",
         "de": "Preis und CO2 kombiniert",
@@ -220,6 +233,19 @@
         "uk": "Ціновий ряд",
         "zh-cn": "价格序列"
     },
+    "forecast.attribution": {
+        "en": "Source of the published prices",
+        "de": "Quelle der veröffentlichten Preise",
+        "ru": "Источник опубликованных цен",
+        "pt": "Fonte dos preços publicados",
+        "nl": "Bron van de gepubliceerde prijzen",
+        "fr": "Source des prix publiés",
+        "it": "Fonte dei prezzi pubblicati",
+        "es": "Fuente de los precios publicados",
+        "pl": "Źródło opublikowanych cen",
+        "uk": "Джерело опублікованих цін",
+        "zh-cn": "已公布价格的来源"
+    },
     "forecast.end": {
         "en": "End of the price series",
         "de": "Ende der Preisreihe",
@@ -232,6 +258,19 @@
         "pl": "Koniec szeregu cen",
         "uk": "Кінець цінового ряду",
         "zh-cn": "价格序列结束时间"
+    },
+    "forecast.issuedAt": {
+        "en": "When the price forecast was made",
+        "de": "Erstellungszeit der Preisprognose",
+        "ru": "Время создания прогноза цен",
+        "pt": "Momento em que a previsão de preços foi criada",
+        "nl": "Tijdstip waarop de prijsprognose is gemaakt",
+        "fr": "Moment où la prévision de prix a été établie",
+        "it": "Momento in cui è stata creata la previsione dei prezzi",
+        "es": "Momento en que se elaboró la previsión de precios",
+        "pl": "Czas utworzenia prognozy cen",
+        "uk": "Час створення прогнозу цін",
+        "zh-cn": "价格预测的生成时间"
     },
     "forecast.json": {
         "en": "Prices in 15-minute slots as JSON [{start, end, value, source}]",
@@ -258,6 +297,45 @@
         "pl": "Koniec opublikowanych cen dnia następnego; dalej prognoza",
         "uk": "Кінець опублікованих цін на добу наперед; далі прогноз",
         "zh-cn": "已公布日前价格结束时间；之后为预测"
+    },
+    "forecast.limitedFrom": {
+        "en": "From here on the forecast is a rough level only",
+        "de": "Ab hier zeigt die Prognose nur noch ein grobes Niveau",
+        "ru": "С этого момента прогноз показывает только примерный уровень",
+        "pt": "A partir daqui a previsão indica apenas um nível aproximado",
+        "nl": "Vanaf hier geeft de prognose alleen nog een grof niveau",
+        "fr": "À partir d'ici, la prévision n'indique plus qu'un niveau approximatif",
+        "it": "Da qui in poi la previsione indica solo un livello approssimativo",
+        "es": "A partir de aquí la previsión solo indica un nivel aproximado",
+        "pl": "Od tego momentu prognoza podaje tylko przybliżony poziom",
+        "uk": "Відтепер прогноз показує лише приблизний рівень",
+        "zh-cn": "从此时起预测仅为大致水平"
+    },
+    "forecast.notice": {
+        "en": "Notice about the price forecast",
+        "de": "Hinweis zur Preisprognose",
+        "ru": "Примечание к прогнозу цен",
+        "pt": "Aviso sobre a previsão de preços",
+        "nl": "Melding bij de prijsprognose",
+        "fr": "Remarque sur la prévision de prix",
+        "it": "Avviso sulla previsione dei prezzi",
+        "es": "Aviso sobre la previsión de precios",
+        "pl": "Uwaga do prognozy cen",
+        "uk": "Примітка до прогнозу цін",
+        "zh-cn": "价格预测提示"
+    },
+    "forecast.stale": {
+        "en": "Price forecast is outdated",
+        "de": "Preisprognose ist veraltet",
+        "ru": "Прогноз цен устарел",
+        "pt": "A previsão de preços está desatualizada",
+        "nl": "Prijsprognose is verouderd",
+        "fr": "La prévision de prix est obsolète",
+        "it": "La previsione dei prezzi non è aggiornata",
+        "es": "La previsión de precios está desactualizada",
+        "pl": "Prognoza cen jest nieaktualna",
+        "uk": "Прогноз цін застарів",
+        "zh-cn": "价格预测已过期"
     },
     "info": {
         "en": "Information",
@@ -310,6 +388,19 @@
         "pl": "Ostatnia udana aktualizacja",
         "uk": "Останнє успішне оновлення",
         "zh-cn": "上次成功更新时间"
+    },
+    "info.model": {
+        "en": "Forecast model in use (current or new)",
+        "de": "Verwendetes Prognosemodell (current oder new)",
+        "ru": "Используемая модель прогноза (current или new)",
+        "pt": "Modelo de previsão em uso (current ou new)",
+        "nl": "Gebruikt prognosemodel (current of new)",
+        "fr": "Modèle de prévision utilisé (current ou new)",
+        "it": "Modello di previsione in uso (current o new)",
+        "es": "Modelo de previsión en uso (current o new)",
+        "pl": "Używany model prognozy (current lub new)",
+        "uk": "Модель прогнозу, що використовується (current або new)",
+        "zh-cn": "使用中的预测模型（current 或 new）"
     },
     "info.plan": {
         "en": "Plan",
@@ -622,6 +713,19 @@
         "pl": "Jakość prognozy",
         "uk": "Якість прогнозу",
         "zh-cn": "预测质量"
+    },
+    "quality.byDay": {
+        "en": "Mean forecast error by days ahead (JSON)",
+        "de": "Mittlerer Prognosefehler je Tag im Voraus (JSON)",
+        "ru": "Средняя ошибка прогноза по дням вперёд (JSON)",
+        "pt": "Erro médio da previsão por dias de antecedência (JSON)",
+        "nl": "Gemiddelde prognosefout per dag vooruit (JSON)",
+        "fr": "Erreur moyenne de la prévision par jour d'avance (JSON)",
+        "it": "Errore medio della previsione per giorni di anticipo (JSON)",
+        "es": "Error medio de la previsión por días de antelación (JSON)",
+        "pl": "Średni błąd prognozy według dni naprzód (JSON)",
+        "uk": "Середня похибка прогнозу за днями наперед (JSON)",
+        "zh-cn": "按提前天数的平均预测误差（JSON）"
     },
     "quality.hourlyCorrelation": {
         "en": "Correlation of forecast and day-ahead price (1 = perfect)",
