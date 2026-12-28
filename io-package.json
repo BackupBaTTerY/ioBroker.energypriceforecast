@@ -171,7 +171,9 @@
         "billingInterval": "quarter",
         "cheapestHoursCount": 0,
         "cheapestHoursBlockHours": 24,
-        "cheapestHoursStartHour": 0
+        "cheapestHoursStartHour": 0,
+        "chargeEnergyKwh": 0,
+        "maxWaitDays": 5
     },
     "objects": [],
     "instanceObjects": [

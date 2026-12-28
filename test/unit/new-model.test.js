@@ -12,7 +12,9 @@ const { applyFormula } = require('../../lib/retail');
 
 const BASE = { market: 'DE', horizonHours: 48, windowHours: 4, retail: { basis: 'base' }, userAgent: 'test' };
 const NEW = { ...BASE, model: 'new' };
-const NEW_MODEL_STATES = Object.keys(STATES).filter(id => STATES[id].model === 'new');
+// "Charge or wait" has states of the new model too; they are worked out by
+// its own rule and tested in charge-or-wait.test.js.
+const NEW_MODEL_STATES = Object.keys(STATES).filter(id => STATES[id].model === 'new' && !STATES[id].advice);
 
 describe('the new forecast model', () => {
     const realFetch = global.fetch;
@@ -117,7 +119,7 @@ describe('the new forecast model', () => {
     it('fills every state from a real response, with the declared type', () => {
         const values = extractValues(newSummary, newPrices, { basis: 'base' }, 'new');
         expect(Object.keys(values)).to.have.members(
-            Object.keys(STATES).filter(id => appliesTo(id, { basis: 'base', model: 'new' })),
+            Object.keys(STATES).filter(id => appliesTo(id, { basis: 'base', model: 'new' }) && !STATES[id].advice),
         );
         for (const [id, value] of Object.entries(values)) {
             if (value !== null) {

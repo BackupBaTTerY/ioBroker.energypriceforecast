@@ -6,6 +6,16 @@ const { CHANNELS, STATES, appliesTo, extractValues, resolveUnit, unitsFrom } = r
 const { resolveRetailSettings, applyFormula } = require('./lib/retail');
 const { liveValues, spikeHintOffered } = require('./lib/live');
 const { updatePlan, planStatus, serializePlan, parsePlan } = require('./lib/plan');
+const {
+    FRESH_STATE,
+    Slots,
+    usableTable,
+    advise,
+    exchangePriceFactor,
+    adviceValues,
+    serializeAdvice,
+    parseState,
+} = require('./lib/chargeOrWait');
 const { blockContaining, floorQuarter, untilNextQuarter, isTimeZone } = require('./lib/time');
 const { version } = require('./package.json');
 
@@ -28,6 +38,13 @@ const MIN_PLAN_BLOCK_HOURS = 2;
 const MAX_PLAN_BLOCK_HOURS = 120;
 const DEFAULT_PLAN_BLOCK_HOURS = 24;
 const PLAN_JSON_ID = 'plan.cheapestHours.json';
+// "Charge or wait", only with the new forecast model. The limits are those
+// of the Home Assistant integration.
+const ADVICE_JSON_ID = 'chargeOrWait.json';
+const MAX_CHARGE_ENERGY_KWH = 200;
+const MIN_MAX_WAIT_DAYS = 2;
+const MAX_MAX_WAIT_DAYS = 9;
+const DEFAULT_MAX_WAIT_DAYS = 5;
 
 /**
  * @param {unknown} value
@@ -62,6 +79,9 @@ class EnergyPriceForecast extends utils.Adapter {
         /** the cheapest-hours plan of the running block */
         this.plan = null;
         this.planWarned = false;
+        /** what "charge or wait" has to remember between updates */
+        this.adviceState = FRESH_STATE;
+        this.adviceMissingNoted = false;
         /** whether the spike states exist; undefined until the first series arrived */
         this.spikeStates = undefined;
         this.on('ready', this.onReady.bind(this));
@@ -90,6 +110,7 @@ class EnergyPriceForecast extends utils.Adapter {
             this.log.warn(retail.problem);
         }
         const planCount = clampInt(this.config.cheapestHoursCount, 0, MAX_PLAN_HOURS, 0);
+        const chargeEnergy = Number(this.config.chargeEnergyKwh);
         this.settings = {
             market,
             model,
@@ -109,6 +130,19 @@ class EnergyPriceForecast extends utils.Adapter {
                           startHour: clampInt(this.config.cheapestHoursStartHour, 0, 23, 0),
                       }
                     : null,
+            charge: {
+                // 0 = not set: the saving is then only shown per kWh.
+                energyKwh:
+                    Number.isFinite(chargeEnergy) && chargeEnergy > 0
+                        ? Math.min(chargeEnergy, MAX_CHARGE_ENERGY_KWH)
+                        : 0,
+                maxWaitDays: clampInt(
+                    this.config.maxWaitDays,
+                    MIN_MAX_WAIT_DAYS,
+                    MAX_MAX_WAIT_DAYS,
+                    DEFAULT_MAX_WAIT_DAYS,
+                ),
+            },
             retail,
             // Decrypted by js-controller, see encryptedNative in io-package.json.
             apiKey: String(this.config.apiKey || '').trim(),
@@ -126,6 +160,10 @@ class EnergyPriceForecast extends utils.Adapter {
         if (this.settings.plan) {
             // A plan is kept for its whole block, across restarts too.
             this.plan = parsePlan((await this.getStateAsync(PLAN_JSON_ID))?.val);
+        }
+        if (model === 'new') {
+            // A wait that has begun and an advice to charge outlast a restart.
+            this.adviceState = parseState((await this.getStateAsync(ADVICE_JSON_ID))?.val, this.adviceKey());
         }
         await this.poll();
         this.scheduleTick();
@@ -153,6 +191,24 @@ class EnergyPriceForecast extends utils.Adapter {
         ].join('|');
     }
 
+    /**
+     * What makes the remembered advice stale when it changes: the settings
+     * of "charge or wait" and everything its prices depend on.
+     */
+    adviceKey() {
+        const { market, windowHours, charge, retail, hourlyBilling } = this.settings;
+        return [
+            market,
+            windowHours,
+            charge.maxWaitDays,
+            hourlyBilling ? 'hour' : 'quarter',
+            retail.basis,
+            retail.postalCode ?? '',
+            retail.factor ?? '',
+            retail.surcharge ?? '',
+        ].join('|');
+    }
+
     async createObjects() {
         for (const [id, name] of Object.entries(CHANNELS)) {
             await this.extendObjectAsync(id, { type: 'channel', common: { name }, native: {} });
@@ -163,8 +219,8 @@ class EnergyPriceForecast extends utils.Adapter {
                 // known from its response, see syncSpikeObjects.
                 continue;
             }
-            const { retail, plan, model } = this.settings;
-            if (!appliesTo(id, { basis: retail.basis, plan: !!plan, model })) {
+            const { retail, plan, model, charge } = this.settings;
+            if (!appliesTo(id, { basis: retail.basis, plan: !!plan, model, energy: charge.energyKwh > 0 })) {
                 // Left over from other settings; an empty state would only
                 // suggest a value that is never coming.
                 await this.delObjectAsync(id).catch(() => undefined);
@@ -365,6 +421,52 @@ class EnergyPriceForecast extends utils.Adapter {
             values['plan.cheapestHours.settled'] = status.settled;
             values[PLAN_JSON_ID] = serializePlan(this.plan);
         }
+        if (this.settings.model === 'new' && prices) {
+            Object.assign(values, this.chargeOrWait(summary, prices, nowMs));
+        }
+        return values;
+    }
+
+    /**
+     * "Charge soon or wait" at `nowMs`, in the prices the states show. The
+     * comparison is made here, where the tariff, the charging time and the
+     * deadline are known; the API only says how often waiting paid off.
+     *
+     * @param {any} summary the last summary, with the user's formula applied
+     * @param {any} prices the last price series, likewise
+     * @param {number} nowMs
+     * @returns {Record<string, any>}
+     */
+    chargeOrWait(summary, prices, nowMs) {
+        const { windowHours, charge, retail } = this.settings;
+        const table = usableTable(summary);
+        const factor = exchangePriceFactor(retail, summary);
+        let advice = null;
+        if (table && factor) {
+            // From the start of the running quarter hour, like the plan: the
+            // windows then begin and end on the quarter, not at the second
+            // the adapter happened to look.
+            ({ advice, state: this.adviceState } = advise(new Slots(prices.entries), table, floorQuarter(nowMs), {
+                windowHours,
+                maxWaitDays: charge.maxWaitDays,
+                factor,
+                state: this.adviceState,
+            }));
+        }
+        // Said once: the states stay empty until the API serves the figures.
+        if (!table !== this.adviceMissingNoted) {
+            this.adviceMissingNoted = !table;
+            this.log.info(
+                table
+                    ? '"Charge or wait" has its figures from the API now.'
+                    : 'The API does not serve the figures for "charge or wait" yet, so those states stay empty.',
+            );
+        }
+        const values = adviceValues(advice, nowMs, charge.energyKwh);
+        if (!(charge.energyKwh > 0)) {
+            delete values['chargeOrWait.expectedSavingTotal'];
+        }
+        values[ADVICE_JSON_ID] = serializeAdvice(this.adviceKey(), this.adviceState, advice);
         return values;
     }
 
