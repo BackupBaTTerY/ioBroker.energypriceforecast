@@ -380,7 +380,7 @@ The adapter is in testing. Feedback is collected in the
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.3.0 (2027-01-01)
 
 - New setting "Forecast model": the new model reaches up to 240 hours with an API key and adds an 80 % price range to `forecast.json`. The current model stays the default, and the adapter never switches on its own
 - New states with the new model: `forecast.issuedAt`, `forecast.stale`, `forecast.notice`, `forecast.limitedFrom`, `forecast.attribution`, `co2.stale` and `quality.byDay`

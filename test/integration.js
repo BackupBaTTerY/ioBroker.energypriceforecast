@@ -155,5 +155,46 @@ tests.integration(path.join(__dirname, '..'), {
                 }
             });
         });
+
+        suite('new forecast model', getHarness => {
+            it('fills the states of the new model for DE', async function () {
+                this.timeout(60_000);
+                const harness = getHarness();
+                await harness.changeAdapterConfig('energypriceforecast', {
+                    native: {
+                        market: 'DE',
+                        horizonHours: 48,
+                        windowHours: 4,
+                        intervalMinutes: 30,
+                        forecastModel: 'new',
+                    },
+                });
+                await harness.startAdapterAndWait();
+                await new Promise(resolve => setTimeout(resolve, 15_000));
+
+                const state = id => harness.states.getStateAsync(`energypriceforecast.0.${id}`);
+                const connection = await state('info.connection');
+                expect(connection && connection.val).to.equal(true);
+                const model = await state('info.model');
+                expect(model && model.val).to.equal('new');
+                const price = await state('price.current');
+                expect(price && price.val).to.be.a('number');
+                const series = JSON.parse(String((await state('forecast.json')).val));
+                expect(series).to.be.an('array').that.is.not.empty;
+                // Without a key the horizon is 48 hours, as with the current model.
+                const horizon = await state('info.usedHorizonHours');
+                expect(horizon && horizon.val).to.equal(48);
+
+                expect(Date.parse(String((await state('forecast.issuedAt')).val))).to.be.a('number').that.is.not.NaN;
+                expect((await state('forecast.stale')).val).to.be.a('boolean');
+                expect((await state('co2.stale')).val).to.be.a('boolean');
+                // The source of the published prices must reach the user.
+                expect(String((await state('forecast.attribution')).val)).to.not.equal('');
+                const byDay = JSON.parse(String((await state('quality.byDay')).val));
+                expect(byDay.ready).to.be.a('boolean');
+                expect(byDay.days).to.be.an('array').that.is.not.empty;
+                expect(byDay.days[0].meanAbsError).to.be.a('number');
+            });
+        });
     },
 });
