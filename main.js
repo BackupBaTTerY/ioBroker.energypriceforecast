@@ -1,7 +1,7 @@
 'use strict';
 
 const utils = require('@iobroker/adapter-core');
-const { ApiError, REJECTED_API_KEY_STATES, fetchSummary, fetchPrices } = require('./lib/api');
+const { ApiError, MODELS, DEFAULT_MODEL, REJECTED_API_KEY_STATES, fetchSummary, fetchPrices } = require('./lib/api');
 const { CHANNELS, STATES, appliesTo, extractValues, resolveUnit, unitsFrom } = require('./lib/states');
 const { resolveRetailSettings, applyFormula } = require('./lib/retail');
 const { liveValues, spikeHintOffered } = require('./lib/live');
@@ -9,7 +9,9 @@ const { updatePlan, planStatus, serializePlan, parsePlan } = require('./lib/plan
 const { blockContaining, floorQuarter, untilNextQuarter, isTimeZone } = require('./lib/time');
 const { version } = require('./package.json');
 
-const HORIZON_OPTIONS = [24, 48, 72, 120];
+const HORIZON_OPTIONS = [24, 48, 72, 120, 168, 240];
+// The current model ends after five days; only the new one reaches further.
+const MAX_CURRENT_MODEL_HORIZON_HOURS = 120;
 const DEFAULT_HORIZON_HOURS = 48;
 const DEFAULT_WINDOW_HOURS = 4;
 const MIN_INTERVAL_MINUTES = 15;
@@ -52,6 +54,9 @@ class EnergyPriceForecast extends utils.Adapter {
         /** unit last written per state */
         this.writtenUnits = {};
         this.lastApiKeyState = null;
+        /** the new model's last "not released" or "market not served", said once */
+        this.lastModelProblem = null;
+        this.staleNoted = false;
         /** the last poll's responses, with the user's formula applied */
         this.last = { summary: undefined, prices: undefined };
         /** the cheapest-hours plan of the running block */
@@ -71,7 +76,15 @@ class EnergyPriceForecast extends utils.Adapter {
             this.log.error('No market selected. Please choose one in the instance settings.');
             return;
         }
-        const horizonHours = Number(this.config.horizonHours);
+        const model = MODELS.includes(this.config.forecastModel) ? this.config.forecastModel : DEFAULT_MODEL;
+        const configuredHorizon = Number(this.config.horizonHours);
+        let horizonHours = HORIZON_OPTIONS.includes(configuredHorizon) ? configuredHorizon : DEFAULT_HORIZON_HOURS;
+        if (model !== 'new' && horizonHours > MAX_CURRENT_MODEL_HORIZON_HOURS) {
+            this.log.info(
+                `The current forecast model reaches ${MAX_CURRENT_MODEL_HORIZON_HOURS} h, so that is asked for instead of ${horizonHours} h. Longer horizons need the new model.`,
+            );
+            horizonHours = MAX_CURRENT_MODEL_HORIZON_HOURS;
+        }
         const retail = resolveRetailSettings(market, this.config);
         if (retail.problem) {
             this.log.warn(retail.problem);
@@ -79,7 +92,8 @@ class EnergyPriceForecast extends utils.Adapter {
         const planCount = clampInt(this.config.cheapestHoursCount, 0, MAX_PLAN_HOURS, 0);
         this.settings = {
             market,
-            horizonHours: HORIZON_OPTIONS.includes(horizonHours) ? horizonHours : DEFAULT_HORIZON_HOURS,
+            model,
+            horizonHours,
             windowHours: clampInt(this.config.windowHours, 1, 24, DEFAULT_WINDOW_HOURS),
             hourlyBilling: this.config.billingInterval === 'hour',
             plan:
@@ -122,8 +136,11 @@ class EnergyPriceForecast extends utils.Adapter {
      * settings and everything the prices it was picked from depend on.
      */
     planKey() {
-        const { market, plan, retail, hourlyBilling } = this.settings;
+        const { market, model, plan, retail, hourlyBilling } = this.settings;
         return [
+            // Only said for the new model, so the plans of instances that
+            // stay on the current one survive the update.
+            ...(model === 'new' ? ['new'] : []),
             market,
             plan.count,
             plan.blockHours,
@@ -146,7 +163,8 @@ class EnergyPriceForecast extends utils.Adapter {
                 // known from its response, see syncSpikeObjects.
                 continue;
             }
-            if (!appliesTo(id, { basis: this.settings.retail.basis, plan: !!this.settings.plan })) {
+            const { retail, plan, model } = this.settings;
+            if (!appliesTo(id, { basis: retail.basis, plan: !!plan, model })) {
                 // Left over from other settings; an empty state would only
                 // suggest a value that is never coming.
                 await this.delObjectAsync(id).catch(() => undefined);
@@ -212,7 +230,9 @@ class EnergyPriceForecast extends utils.Adapter {
                 this.log.warn(`Price series not updated: ${error.message}`);
             }
             await this.checkApiKey(summary.meta?.api_key_state);
-            const { retail } = this.settings;
+            this.lastModelProblem = null;
+            this.noteStale(summary.source?.price);
+            const { retail, model } = this.settings;
             if (retail.basis === 'formula') {
                 ({ summary, prices } = applyFormula(summary, prices, retail.factor, retail.surcharge));
             }
@@ -224,13 +244,24 @@ class EnergyPriceForecast extends utils.Adapter {
             }
             this.warnAboutPlanBlock(summary.meta?.used_horizon_hours);
             await this.writeValues({
-                ...extractValues(summary, prices, retail),
+                ...extractValues(summary, prices, retail, model),
                 ...this.valuesForNow(Date.now()),
             });
             await this.setState('info.connection', true, true);
         } catch (error) {
-            const reason = error instanceof ApiError ? error.message : `Unexpected error: ${error.stack || error}`;
-            this.log.warn(`Update failed, keeping the last values: ${reason}`);
+            if (error instanceof ApiError && error.modelProblem) {
+                // Lasts until a setting or the API changes: said once, not
+                // on every poll. The current model is not asked instead.
+                if (error.message !== this.lastModelProblem) {
+                    this.lastModelProblem = error.message;
+                    this.log.error(`${error.message} Until then the states keep their last values.`);
+                } else {
+                    this.log.debug(error.message);
+                }
+            } else {
+                const reason = error instanceof ApiError ? error.message : `Unexpected error: ${error.stack || error}`;
+                this.log.warn(`Update failed, keeping the last values: ${reason}`);
+            }
             await this.setState('info.connection', false, true);
         } finally {
             this.pollTimer = this.setTimeout(() => this.poll(), this.intervalMs + Math.random() * MAX_JITTER_MS);
@@ -254,6 +285,27 @@ class EnergyPriceForecast extends utils.Adapter {
             );
         } else if (apiKeyState === 'lookup_failed') {
             this.log.info('The API could not check the key this time and served public access instead.');
+        }
+    }
+
+    /**
+     * The new model says when its forecast is older than it should be. The
+     * values are still served and written; the log hears about it when that
+     * begins and when it ends, forecast.stale carries it for scripts.
+     *
+     * @param {{stale?: boolean, age_hours?: number, notice?: string|null}|undefined} source source.price of the summary
+     */
+    noteStale(source) {
+        const stale = source?.stale === true;
+        if (stale === this.staleNoted) {
+            return;
+        }
+        this.staleNoted = stale;
+        if (stale) {
+            const notice = source.notice ? ` ${source.notice}` : '';
+            this.log.warn(`The price forecast is ${source.age_hours} h old and may be outdated.${notice}`);
+        } else {
+            this.log.info('The price forecast is up to date again.');
         }
     }
 

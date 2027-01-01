@@ -162,10 +162,30 @@
             "lg": 4,
             "xl": 4
         },
+        "forecastModel": {
+            "type": "select",
+            "label": "Forecast model",
+            "help": "The new model reaches up to 240 h with an API key and adds a price range. The adapter never switches models on its own.",
+            "options": [
+                {
+                    "label": "Current model",
+                    "value": "current"
+                },
+                {
+                    "label": "New model (up to 9 days)",
+                    "value": "new"
+                }
+            ],
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
         "horizonHours": {
             "type": "select",
             "label": "Forecast horizon",
-            "help": "Without an API key the API serves up to 48 h",
+            "help": "Without an API key the API serves up to 48 h. More than 120 h needs the new model.",
             "options": [
                 {
                     "label": "24 h",
@@ -182,6 +202,14 @@
                 {
                     "label": "120 h",
                     "value": 120
+                },
+                {
+                    "label": "168 h",
+                    "value": 168
+                },
+                {
+                    "label": "240 h",
+                    "value": 240
                 }
             ],
             "xs": 12,

@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "energypriceforecast",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "news": {
+            "0.3.0": {
+                "en": "New setting \"Forecast model\": the new model reaches up to 240 hours with an API key and adds an 80 % price range; new states for the age of the forecast, the source of the published prices and the accuracy by day; the current model stays the default",
+                "de": "Neue Einstellung „Prognosemodell“: Das neue Modell reicht mit API-Key bis 240 Stunden und liefert eine 80-%-Preisspanne; neue Datenpunkte für das Alter der Prognose, die Quelle der veröffentlichten Preise und die Genauigkeit je Tag; das bisherige Modell bleibt voreingestellt",
+                "ru": "Новая настройка «Модель прогноза»: новая модель с API-ключом охватывает до 240 часов и добавляет 80-процентный диапазон цен; новые состояния для возраста прогноза, источника опубликованных цен и точности по дням; текущая модель остаётся по умолчанию",
+                "pt": "Nova definição \"Modelo de previsão\": o novo modelo chega às 240 horas com chave de API e acrescenta um intervalo de preços de 80 %; novos estados para a idade da previsão, a fonte dos preços publicados e a precisão por dia; o modelo atual continua a ser o predefinido",
+                "nl": "Nieuwe instelling \"Prognosemodel\": het nieuwe model reikt met een API-sleutel tot 240 uur en voegt een prijsbereik van 80 % toe; nieuwe datapunten voor de leeftijd van de prognose, de bron van de gepubliceerde prijzen en de nauwkeurigheid per dag; het huidige model blijft de standaard",
+                "fr": "Nouveau réglage « Modèle de prévision » : le nouveau modèle va jusqu'à 240 heures avec une clé API et ajoute une fourchette de prix à 80 % ; nouveaux états pour l'âge de la prévision, la source des prix publiés et la précision par jour ; le modèle actuel reste le réglage par défaut",
+                "it": "Nuova impostazione \"Modello di previsione\": il nuovo modello arriva a 240 ore con una chiave API e aggiunge un intervallo di prezzo all'80 %; nuovi stati per l'età della previsione, la fonte dei prezzi pubblicati e l'accuratezza per giorno; il modello attuale resta quello predefinito",
+                "es": "Nuevo ajuste \"Modelo de previsión\": el nuevo modelo llega a 240 horas con clave de API y añade un rango de precios del 80 %; nuevos estados para la antigüedad de la previsión, la fuente de los precios publicados y la precisión por día; el modelo actual sigue siendo el predeterminado",
+                "pl": "Nowe ustawienie „Model prognozy”: nowy model sięga z kluczem API do 240 godzin i dodaje 80-procentowy przedział cen; nowe stany dla wieku prognozy, źródła opublikowanych cen i dokładności na dzień; dotychczasowy model pozostaje domyślny",
+                "uk": "Нове налаштування «Модель прогнозу»: нова модель з API-ключем охоплює до 240 годин і додає 80-відсотковий діапазон цін; нові стани для віку прогнозу, джерела опублікованих цін і точності за днями; поточна модель залишається типовою",
+                "zh-cn": "新设置“预测模型”：新模型在使用 API 密钥时可达 240 小时，并增加 80% 的价格区间；新增预测时效、已公布价格来源和按天精度的状态；当前模型仍为默认"
+            },
             "0.2.0": {
                 "en": "Cheapest hours plan; current price, window flags and plan follow the clock every quarter hour; CO2 series; price spike hint; setting for tariffs billed by the hour",
                 "de": "Plan der günstigsten Stunden; aktueller Preis, Fenster-Status und Plan folgen der Uhr im Viertelstundentakt; CO2-Reihe; Hinweis auf mögliche Preisspitzen; Einstellung für stündlich abgerechnete Tarife",
@@ -159,6 +172,7 @@
     ],
     "native": {
         "market": "DE",
+        "forecastModel": "current",
         "horizonHours": 48,
         "windowHours": 4,
         "intervalMinutes": 30,
