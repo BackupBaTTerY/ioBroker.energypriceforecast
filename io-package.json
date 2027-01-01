@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "energypriceforecast",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "news": {
+            "0.4.0": {
+                "en": "New with the new forecast model: \"charge or wait\" says whether a later, cheaper charging window is worth waiting for, with new states under chargeOrWait and two new settings; new markets Estonia, Ireland, Latvia and Lithuania",
+                "de": "Neu mit dem neuen Prognosemodell: „Laden oder warten“ sagt, ob sich das Warten auf ein späteres, günstigeres Ladefenster lohnt, mit neuen Datenpunkten unter chargeOrWait und zwei neuen Einstellungen; neue Märkte Estland, Irland, Lettland und Litauen",
+                "ru": "Новое в новой модели прогноза: «Заряжать или ждать» показывает, стоит ли ждать более позднего и дешёвого окна зарядки, с новыми состояниями в chargeOrWait и двумя новыми настройками; новые рынки: Эстония, Ирландия, Латвия и Литва",
+                "pt": "Novo com o novo modelo de previsão: \"Carregar ou esperar\" indica se compensa esperar por uma janela de carregamento mais tardia e mais barata, com novos estados em chargeOrWait e duas novas definições; novos mercados: Estónia, Irlanda, Letónia e Lituânia",
+                "nl": "Nieuw met het nieuwe prognosemodel: \"Laden of wachten\" zegt of wachten op een later, goedkoper laadvenster loont, met nieuwe datapunten onder chargeOrWait en twee nieuwe instellingen; nieuwe markten Estland, Ierland, Letland en Litouwen",
+                "fr": "Nouveau avec le nouveau modèle de prévision : « Charger ou attendre » indique s'il vaut la peine d'attendre une fenêtre de recharge plus tardive et moins chère, avec de nouveaux états sous chargeOrWait et deux nouveaux réglages ; nouveaux marchés : Estonie, Irlande, Lettonie et Lituanie",
+                "it": "Novità con il nuovo modello di previsione: \"Caricare o aspettare\" dice se conviene aspettare una finestra di ricarica successiva e più economica, con nuovi stati sotto chargeOrWait e due nuove impostazioni; nuovi mercati: Estonia, Irlanda, Lettonia e Lituania",
+                "es": "Novedad con el nuevo modelo de previsión: \"Cargar o esperar\" indica si merece la pena esperar a una ventana de carga posterior y más barata, con nuevos estados en chargeOrWait y dos nuevos ajustes; nuevos mercados: Estonia, Irlanda, Letonia y Lituania",
+                "pl": "Nowość w nowym modelu prognozy: „Ładować czy czekać” podpowiada, czy warto poczekać na późniejsze, tańsze okno ładowania, z nowymi stanami w chargeOrWait i dwoma nowymi ustawieniami; nowe rynki: Estonia, Irlandia, Łotwa i Litwa",
+                "uk": "Нове в новій моделі прогнозу: «Заряджати чи чекати» показує, чи варто чекати пізнішого й дешевшого вікна заряджання, з новими станами в chargeOrWait і двома новими налаштуваннями; нові ринки: Естонія, Ірландія, Латвія та Литва",
+                "zh-cn": "新预测模型的新功能：“充电还是等待”会提示是否值得等待更晚、更便宜的充电时段，在 chargeOrWait 下新增状态并新增两项设置；新增市场：爱沙尼亚、爱尔兰、拉脱维亚和立陶宛"
+            },
             "0.3.0": {
                 "en": "New setting \"Forecast model\": the new model reaches up to 240 hours with an API key and adds an 80 % price range; new states for the age of the forecast, the source of the published prices and the accuracy by day; the current model stays the default",
                 "de": "Neue Einstellung „Prognosemodell“: Das neue Modell reicht mit API-Key bis 240 Stunden und liefert eine 80-%-Preisspanne; neue Datenpunkte für das Alter der Prognose, die Quelle der veröffentlichten Preise und die Genauigkeit je Tag; das bisherige Modell bleibt voreingestellt",
@@ -80,19 +93,6 @@
                 "pl": "Pierwsze wydanie opublikowane przez GitHub Actions z potwierdzeniem pochodzenia npm; tłumaczenia w krótkim formacie i18n; zaktualizowane narzędzia testowe",
                 "uk": "Перший випуск, опублікований через GitHub Actions із підтвердженням походження npm; переклади в короткому форматі i18n; оновлено засоби тестування",
                 "zh-cn": "首个通过 GitHub Actions 发布并带有 npm 来源证明的版本；翻译改为简短 i18n 格式；更新测试工具"
-            },
-            "0.1.0": {
-                "en": "Initial release: price and CO2 forecast up to 120 h for 33 European markets, cheapest and greenest window, 15-minute price series; household price as estimate (DE, AT, NL, DK, NO) or own tariff",
-                "de": "Erste Version: Preis- und CO2-Prognose bis 120 h für 33 europäische Märkte, günstigstes und grünstes Zeitfenster, Preisreihe in 15-Minuten-Slots; Endkundenpreis als Schätzung (DE, AT, NL, DK, NO) oder eigener Tarif",
-                "ru": "Первый выпуск: прогноз цены и CO2 до 120 ч для 33 европейских рынков, самое дешёвое и самое чистое окно, ценовой ряд с шагом 15 минут; цена для домохозяйства как оценка (DE, AT, NL, DK, NO) или собственный тариф",
-                "pt": "Versão inicial: previsão de preço e CO2 até 120 h para 33 mercados europeus, janela mais barata e mais verde, série de preços em intervalos de 15 minutos; preço doméstico como estimativa (DE, AT, NL, DK, NO) ou tarifa própria",
-                "nl": "Eerste versie: prijs- en CO2-voorspelling tot 120 u voor 33 Europese markten, goedkoopste en groenste venster, prijsreeks in kwartierslots; consumentenprijs als schatting (DE, AT, NL, DK, NO) of eigen tarief",
-                "fr": "Première version : prévision du prix et du CO2 jusqu'à 120 h pour 33 marchés européens, fenêtre la moins chère et la plus verte, série de prix au quart d'heure ; prix ménage estimé (DE, AT, NL, DK, NO) ou tarif personnel",
-                "it": "Prima versione: previsione di prezzo e CO2 fino a 120 h per 33 mercati europei, finestra più economica e più verde, serie di prezzi a intervalli di 15 minuti; prezzo per le famiglie come stima (DE, AT, NL, DK, NO) o tariffa propria",
-                "es": "Primera versión: previsión de precio y CO2 hasta 120 h para 33 mercados europeos, ventana más barata y más limpia, serie de precios en tramos de 15 minutos; precio para hogares como estimación (DE, AT, NL, DK, NO) o tarifa propia",
-                "pl": "Pierwsza wersja: prognoza ceny i CO2 do 120 h dla 33 rynków europejskich, najtańsze i najczystsze okno, szereg cen w 15-minutowych slotach; cena dla gospodarstw domowych jako szacunek (DE, AT, NL, DK, NO) lub własna taryfa",
-                "uk": "Перший випуск: прогноз ціни та CO2 до 120 год для 33 європейських ринків, найдешевше та найчистіше вікно, ціновий ряд із кроком 15 хвилин; ціна для домогосподарств як оцінка (DE, AT, NL, DK, NO) або власний тариф",
-                "zh-cn": "首个版本：33 个欧洲市场最长 120 小时的电价与 CO2 预测，最便宜与最清洁时段，15 分钟粒度的价格序列；家庭电价可用估算（DE、AT、NL、DK、NO）或自定义电价"
             }
         },
         "titleLang": {

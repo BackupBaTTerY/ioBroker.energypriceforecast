@@ -384,7 +384,7 @@ The adapter is in testing. Feedback is collected in the
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.4.0 (2027-01-01)
 
 - New with the new model: "charge or wait". The states under `chargeOrWait` say whether a later, cheaper charging window is worth waiting for, how often that paid off in similar cases and what it saved on average. Two new settings: energy of one charge and how long to wait at most
 - New markets with the new model: Estonia (EE), Ireland (IE), Latvia (LV) and Lithuania (LT)
