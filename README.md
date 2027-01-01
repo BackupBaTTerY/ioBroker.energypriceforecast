@@ -7,7 +7,7 @@
 
 ## Energy Price Forecast EU adapter for ioBroker
 
-Electricity price and CO2 forecast for 37 European bidding zones from
+Electricity price and CO2 forecast for 41 European bidding zones from
 [energypriceforecast.eu](https://energypriceforecast.eu/).
 
 Day-ahead prices are only published for the next day. This adapter continues
@@ -35,9 +35,13 @@ depend on the clock up to date by itself.
 
 ### Markets
 
-AT, BE, BG, CH, CZ, DE, DK1, DK2, ES, FI, FR, GB, GR, HR, HU, the seven Italian
-zones (NORD, CNOR, CSUD, SUD, CALA, SICI, SARD), NL, NO1–NO5, PL, PT, RO,
-SE1–SE4, SI, SK.
+AT, BE, BG, CH, CZ, DE, DK1, DK2, EE, ES, FI, FR, GB, GR, HR, HU, IE, the seven
+Italian zones (NORD, CNOR, CSUD, SUD, CALA, SICI, SARD), LT, LV, NL, NO1–NO5,
+PL, PT, RO, SE1–SE4, SI, SK.
+
+Estonia, Ireland, Latvia and Lithuania (EE, IE, LV, LT) are only available with
+the new [forecast model](#forecast-model). With the current model chosen the
+adapter says so in the log and asks for nothing.
 
 Croatia (HR) has no published day-ahead source yet, so its prices are always
 forecasts, as in Slovakia. In newly added markets the CO2 and forecast-quality
@@ -60,7 +64,7 @@ history has been collected; an empty quality state is not a zero error.
 
 | Setting | Meaning |
 |---|---|
-| Market | Bidding zone. Germany and Luxembourg share one zone. |
+| Market | Bidding zone. Germany and Luxembourg share one zone. EE, IE, LT and LV need the new model. |
 | Forecast model | Current model (default) or new model, see [Forecast model](#forecast-model). |
 | Forecast horizon | 24 to 240 hours. Public access serves up to 48 h; more than 120 h needs the new model. |
 | Window length | Hours the cheapest and greenest window should cover, 1–24. |
@@ -71,6 +75,8 @@ history has been collected; an empty quality state is not a zero error.
 | Factor, surcharge | For the own tariff. |
 | Number of cheapest hours | 0 = off. See [Cheapest hours plan](#cheapest-hours-plan). |
 | Block length, block start | The repeating block the hours are picked in. 24 hours from 0 o'clock = every calendar day. |
+| Energy of one charge | In kWh, 0 = not set. For the amount one charge saves, see [Charge or wait](#charge-or-wait). Only with the new model. |
+| Wait at most | 2–9 days, default 5. How long "charge or wait" may put a charge off. Only with the new model. |
 | API key | Optional. Only needed for a horizon beyond 48 h. Stored encrypted. |
 
 ## Forecast model
@@ -98,6 +104,50 @@ again.
 With the household price estimate or your own tariff the range contains all
 surcharges, like the price itself. The `quality` states describe the model
 you chose.
+
+## Charge or wait
+
+Only with the new forecast model. For a car that does not have to be full
+tomorrow, the adapter compares the cheapest window of the next 24 hours with
+the cheapest one after that, in the price the states show (your household
+price if you set one, otherwise the exchange price). The charging time is the
+window length of the settings.
+
+| `chargeOrWait.advice` | Meaning | `chargeOrWait.start` and `.end` |
+|---|---|---|
+| `charge_soon` | no later window is likely enough to be cheaper | the window to charge in, starting within 24 hours |
+| `wait` | waiting was cheaper in most similar cases | the later window |
+
+- `chargeOrWait.certaintyPercent` is the share of similar cases in the past
+  year in which waiting really was cheaper. The API sets how high it must be
+  for a wait to begin, and a wait that has begun goes on down to 50. 100 means
+  both windows have published prices. Following the advice from the first day
+  of a wait to its end was right somewhat less often than this number says,
+  above all below 80.
+- `chargeOrWait.expectedSaving` is what waiting brought on average in those
+  cases, per kWh. It is less than the difference between the two prices you
+  see, because the lowest of many forecast prices is often too low. A single
+  case can also end up more expensive.
+- `chargeOrWait.expectedSavingTotal` is that saving for one charge. It exists
+  once you enter the energy of one charge in the settings.
+- `chargeOrWait.waitUntilAtMost` is the end of your patience: "Wait at most"
+  counted from the first time the advice was to wait. When no later window
+  fits any more, the adapter names the cheapest one left.
+- `chargeOrWait.reason` says why the advice is `charge_soon`: `cheaper_now`,
+  `not_sure_enough`, `deadline`, or `advice_kept`.
+- An advice to charge stays until its window is over, so a price that moves a
+  little does not take back what a charger is already acting on. The adapter
+  does not know whether the car has been charged; after the window it starts
+  comparing again.
+
+`chargeOrWait.active` is `true` while the advice is `charge_soon` and its
+window is running - the one state a charger needs. `chargeOrWait.wait` is the
+advice as a switch.
+
+The comparison is made in the adapter, with your tariff and your settings.
+The API only supplies how often waiting paid off; nothing about your tariff or
+your charging is sent to it. With an API key the adapter looks up to nine days
+ahead, without one 48 hours, where waiting is worth it less often.
 
 ## Household price
 
@@ -202,6 +252,13 @@ as it reaches.
 | `forecast.limitedFrom` | From this hour on the forecast is a rough level only; empty when the series ends before that (new model) |
 | `forecast.attribution` | Source of the published prices, to be named wherever they are shown (new model) |
 | `co2.stale` | `true` while the CO2 forecast is older than it should be (new model) |
+| `chargeOrWait.advice`, `chargeOrWait.wait` | `charge_soon` or `wait`, and the same as `true` for wait, see [Charge or wait](#charge-or-wait) (new model) |
+| `chargeOrWait.active` | `true` while the advice is to charge and its window is running (new model) |
+| `chargeOrWait.start`, `chargeOrWait.end` | The window to charge in, or the later window that is waited for (new model) |
+| `chargeOrWait.certaintyPercent` | Share of similar cases in which waiting was cheaper; empty when no later window is cheaper (new model) |
+| `chargeOrWait.expectedSaving`, `chargeOrWait.expectedSavingTotal` | What waiting brought on average, per kWh and for one charge; the latter only with the energy of one charge set (new model) |
+| `chargeOrWait.waitUntilAtMost`, `chargeOrWait.reason` | End of the patience while waiting; why the advice is to charge soon (new model) |
+| `chargeOrWait.json` | The advice with both windows as JSON, and what the adapter remembers across a restart (new model) |
 | `quality.windowExactHitDays` / `.windowEvaluatedDays` | Days in the last 30 on which the forecast found exactly the cheapest window |
 | `quality.windowWithinOneHourDays` | Days on which it was at most one hour off |
 | `quality.windowMeanExtraCost` | What following the forecast window cost on average compared with the true cheapest one |
@@ -302,6 +359,17 @@ on({ id: 'go-e.0.car', val: true }, () => (chargedQuarters = 0));
 With an hourly tariff the series has hourly slots; count hours instead of
 quarters then and run the schedule once an hour.
 
+### Charge the car when "charge or wait" says so
+
+With the new model and the window length set to your charging time:
+
+```js
+// true while the advice is to charge and its window is running
+on({ id: 'energypriceforecast.0.chargeOrWait.active', change: 'ne' }, obj => {
+    setState('go-e.0.allow_charging', obj.state.val === true);
+});
+```
+
 ## Feedback
 
 The adapter is in testing. Feedback is collected in the
@@ -315,6 +383,11 @@ The adapter is in testing. Feedback is collected in the
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### 0.4.0 (2027-01-01)
+
+- New with the new model: "charge or wait". The states under `chargeOrWait` say whether a later, cheaper charging window is worth waiting for, how often that paid off in similar cases and what it saved on average. Two new settings: energy of one charge and how long to wait at most
+- New markets with the new model: Estonia (EE), Ireland (IE), Latvia (LV) and Lithuania (LT)
 
 ### 0.3.0 (2027-01-01)
 

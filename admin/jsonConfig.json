@@ -40,6 +40,10 @@
                     "value": "DK2"
                 },
                 {
+                    "label": "EE – Estonia (new model)",
+                    "value": "EE"
+                },
+                {
                     "label": "ES – Spain",
                     "value": "ES"
                 },
@@ -68,6 +72,10 @@
                     "value": "HU"
                 },
                 {
+                    "label": "IE – Ireland (new model)",
+                    "value": "IE"
+                },
+                {
                     "label": "ITN – Italy North (NORD)",
                     "value": "ITN"
                 },
@@ -94,6 +102,14 @@
                 {
                     "label": "IT_SUD – Italy South (SUD)",
                     "value": "IT_SUD"
+                },
+                {
+                    "label": "LT – Lithuania (new model)",
+                    "value": "LT"
+                },
+                {
+                    "label": "LV – Latvia (new model)",
+                    "value": "LV"
                 },
                 {
                     "label": "NL – Netherlands",
@@ -181,6 +197,17 @@
             "md": 6,
             "lg": 4,
             "xl": 4
+        },
+        "marketModelHint": {
+            "type": "staticText",
+            "text": "This market is only available with the new forecast model. Please choose the new model.",
+            "hidden": "!['EE', 'IE', 'LT', 'LV'].includes(data.market) || data.forecastModel === 'new'",
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12,
+            "newLine": true
         },
         "horizonHours": {
             "type": "select",
@@ -390,6 +417,52 @@
             "max": 23,
             "step": 1,
             "hidden": "!(data.cheapestHoursCount > 0)",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "chargeHeader": {
+            "type": "header",
+            "text": "Charge or wait",
+            "size": 4,
+            "newLine": true
+        },
+        "chargeHint": {
+            "type": "staticText",
+            "text": "Charge or wait compares the cheapest window of the next 24 hours with the cheapest later one and says whether waiting is worth it. It needs the new forecast model.",
+            "hidden": "data.forecastModel === 'new'",
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12,
+            "newLine": true
+        },
+        "chargeEnergyKwh": {
+            "type": "number",
+            "label": "Energy of one charge (kWh)",
+            "help": "0 = not set. With it the adapter also shows the expected saving for one charge.",
+            "hidden": "data.forecastModel !== 'new'",
+            "min": 0,
+            "max": 200,
+            "step": 1,
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4,
+            "newLine": true
+        },
+        "maxWaitDays": {
+            "type": "number",
+            "label": "Wait at most (days)",
+            "help": "2 to 9 days, counted from the first advice to wait. The charging time is the window length above.",
+            "hidden": "data.forecastModel !== 'new'",
+            "min": 2,
+            "max": 9,
+            "step": 1,
             "xs": 12,
             "sm": 12,
             "md": 6,

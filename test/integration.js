@@ -194,6 +194,61 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(byDay.ready).to.be.a('boolean');
                 expect(byDay.days).to.be.an('array').that.is.not.empty;
                 expect(byDay.days[0].meanAbsError).to.be.a('number');
+
+                // "Charge or wait": the API serves its table, so there is an
+                // advice and a window of the set length to go with it.
+                const advice = await state('chargeOrWait.advice');
+                expect(advice && advice.val).to.be.oneOf(['charge_soon', 'wait']);
+                expect((await state('chargeOrWait.wait')).val).to.equal(advice.val === 'wait');
+                const start = Date.parse(String((await state('chargeOrWait.start')).val));
+                const end = Date.parse(String((await state('chargeOrWait.end')).val));
+                expect(end - start).to.equal(4 * 3_600_000);
+                expect((await state('chargeOrWait.active')).val).to.be.a('boolean');
+                const kept = JSON.parse(String((await state('chargeOrWait.json')).val));
+                expect(kept.advice.advice).to.equal(advice.val);
+                expect(kept.advice.window.known).to.be.a('boolean');
+            });
+        });
+
+        suite('a market of the new model only', getHarness => {
+            it('fills the price states for EE with the new model', async function () {
+                this.timeout(60_000);
+                const harness = getHarness();
+                await harness.changeAdapterConfig('energypriceforecast', {
+                    native: {
+                        market: 'EE',
+                        horizonHours: 48,
+                        windowHours: 4,
+                        intervalMinutes: 30,
+                        forecastModel: 'new',
+                    },
+                });
+                await harness.startAdapterAndWait();
+                await new Promise(resolve => setTimeout(resolve, 15_000));
+
+                const state = id => harness.states.getStateAsync(`energypriceforecast.0.${id}`);
+                expect((await state('info.connection')).val).to.equal(true);
+                expect((await state('info.model')).val).to.equal('new');
+                expect((await state('price.current')).val).to.be.a('number');
+                const unit = await harness.objects.getObjectAsync('energypriceforecast.0.price.current');
+                expect(unit && unit.common.unit).to.equal('EUR/kWh');
+                const series = JSON.parse(String((await state('forecast.json')).val));
+                expect(series).to.be.an('array').that.is.not.empty;
+            });
+        });
+
+        suite('a market of the new model only, with the current model', getHarness => {
+            it('asks for nothing and stays disconnected', async function () {
+                this.timeout(60_000);
+                const harness = getHarness();
+                await harness.changeAdapterConfig('energypriceforecast', {
+                    native: { market: 'EE', horizonHours: 48, windowHours: 4, intervalMinutes: 30 },
+                });
+                await harness.startAdapterAndWait();
+                await new Promise(resolve => setTimeout(resolve, 8_000));
+
+                const connection = await harness.states.getStateAsync('energypriceforecast.0.info.connection');
+                expect(connection && connection.val).to.equal(false);
             });
         });
     },
