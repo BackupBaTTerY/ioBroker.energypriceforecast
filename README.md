@@ -7,7 +7,7 @@
 
 ## Energy Price Forecast EU adapter for ioBroker
 
-Electricity price and CO2 forecast for 37 European bidding zones from
+Electricity price and CO2 forecast for 41 European bidding zones from
 [energypriceforecast.eu](https://energypriceforecast.eu/).
 
 Day-ahead prices are only published for the next day. This adapter continues
@@ -35,9 +35,13 @@ depend on the clock up to date by itself.
 
 ### Markets
 
-AT, BE, BG, CH, CZ, DE, DK1, DK2, ES, FI, FR, GB, GR, HR, HU, the seven Italian
-zones (NORD, CNOR, CSUD, SUD, CALA, SICI, SARD), NL, NO1–NO5, PL, PT, RO,
-SE1–SE4, SI, SK.
+AT, BE, BG, CH, CZ, DE, DK1, DK2, EE, ES, FI, FR, GB, GR, HR, HU, IE, the seven
+Italian zones (NORD, CNOR, CSUD, SUD, CALA, SICI, SARD), LT, LV, NL, NO1–NO5,
+PL, PT, RO, SE1–SE4, SI, SK.
+
+Estonia, Ireland, Latvia and Lithuania (EE, IE, LV, LT) are only available with
+the new [forecast model](#forecast-model). With the current model chosen the
+adapter says so in the log and asks for nothing.
 
 Croatia (HR) has no published day-ahead source yet, so its prices are always
 forecasts, as in Slovakia. In newly added markets the CO2 and forecast-quality
@@ -60,7 +64,7 @@ history has been collected; an empty quality state is not a zero error.
 
 | Setting | Meaning |
 |---|---|
-| Market | Bidding zone. Germany and Luxembourg share one zone. |
+| Market | Bidding zone. Germany and Luxembourg share one zone. EE, IE, LT and LV need the new model. |
 | Forecast model | Current model (default) or new model, see [Forecast model](#forecast-model). |
 | Forecast horizon | 24 to 240 hours. Public access serves up to 48 h; more than 120 h needs the new model. |
 | Window length | Hours the cheapest and greenest window should cover, 1–24. |
@@ -383,6 +387,7 @@ The adapter is in testing. Feedback is collected in the
 ### **WORK IN PROGRESS**
 
 - New with the new model: "charge or wait". The states under `chargeOrWait` say whether a later, cheaper charging window is worth waiting for, how often that paid off in similar cases and what it saved on average. Two new settings: energy of one charge and how long to wait at most
+- New markets with the new model: Estonia (EE), Ireland (IE), Latvia (LV) and Lithuania (LT)
 
 ### 0.3.0 (2027-01-01)
 

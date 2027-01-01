@@ -37,6 +37,7 @@
     "Surcharge per kWh, including VAT": "Acréscimo por kWh, com IVA",
     "The estimate adds supplier markup, grid fee, levies and VAT per kWh. Fixed monthly charges are not included. The cheapest window stays the same, only the amounts change.": "A estimativa soma a margem do fornecedor, a tarifa de rede, taxas e IVA por kWh. Custos fixos mensais não estão incluídos. A janela mais barata mantém-se, só os valores mudam.",
     "The new model reaches up to 240 h with an API key and adds a price range. The adapter never switches models on its own.": "O novo modelo alcança até 240 h com uma chave de API e acrescenta um intervalo de preços. O adaptador nunca muda de modelo por si próprio.",
+    "This market is only available with the new forecast model. Please choose the new model.": "Este mercado só está disponível com o novo modelo de previsão. Escolha o novo modelo.",
     "Update interval (minutes)": "Intervalo de atualização (minutos)",
     "Wait at most (days)": "Esperar no máximo (dias)",
     "Wholesale price (exchange, without fees and taxes)": "Preço grossista (bolsa, sem taxas nem impostos)",

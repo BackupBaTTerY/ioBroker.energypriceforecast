@@ -1,7 +1,15 @@
 'use strict';
 
 const utils = require('@iobroker/adapter-core');
-const { ApiError, MODELS, DEFAULT_MODEL, REJECTED_API_KEY_STATES, fetchSummary, fetchPrices } = require('./lib/api');
+const {
+    ApiError,
+    MODELS,
+    DEFAULT_MODEL,
+    NEW_MODEL_ONLY_MARKETS,
+    REJECTED_API_KEY_STATES,
+    fetchSummary,
+    fetchPrices,
+} = require('./lib/api');
 const { CHANNELS, STATES, appliesTo, extractValues, resolveUnit, unitsFrom } = require('./lib/states');
 const { resolveRetailSettings, applyFormula } = require('./lib/retail');
 const { liveValues, spikeHintOffered } = require('./lib/live');
@@ -97,6 +105,14 @@ class EnergyPriceForecast extends utils.Adapter {
             return;
         }
         const model = MODELS.includes(this.config.forecastModel) ? this.config.forecastModel : DEFAULT_MODEL;
+        if (model !== 'new' && NEW_MODEL_ONLY_MARKETS.includes(market)) {
+            // The adapter never switches models on its own, so it asks for
+            // nothing here instead of asking the new model unannounced.
+            this.log.error(
+                `${market} is only available with the new forecast model. Please choose the new model in the instance settings.`,
+            );
+            return;
+        }
         const configuredHorizon = Number(this.config.horizonHours);
         let horizonHours = HORIZON_OPTIONS.includes(configuredHorizon) ? configuredHorizon : DEFAULT_HORIZON_HOURS;
         if (model !== 'new' && horizonHours > MAX_CURRENT_MODEL_HORIZON_HOURS) {

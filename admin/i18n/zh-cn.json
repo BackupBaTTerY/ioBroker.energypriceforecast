@@ -37,6 +37,7 @@
     "Surcharge per kWh, including VAT": "每千瓦时附加费（含增值税）",
     "The estimate adds supplier markup, grid fee, levies and VAT per kWh. Fixed monthly charges are not included. The cheapest window stays the same, only the amounts change.": "估算会按每千瓦时加上供应商加价、电网费、附加费和增值税。不含每月固定费用。最便宜时段不变，只是金额变化。",
     "The new model reaches up to 240 h with an API key and adds a price range. The adapter never switches models on its own.": "新模型使用 API 密钥最多可达 240 小时，并提供价格区间。适配器不会自行切换模型。",
+    "This market is only available with the new forecast model. Please choose the new model.": "该市场仅在新预测模型中提供。请选择新模型。",
     "Update interval (minutes)": "更新间隔（分钟）",
     "Wait at most (days)": "最多等待（天）",
     "Wholesale price (exchange, without fees and taxes)": "批发价格（交易所价格，不含费用和税）",

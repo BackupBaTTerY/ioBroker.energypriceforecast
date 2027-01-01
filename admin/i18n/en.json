@@ -37,6 +37,7 @@
     "Surcharge per kWh, including VAT": "Surcharge per kWh, including VAT",
     "The estimate adds supplier markup, grid fee, levies and VAT per kWh. Fixed monthly charges are not included. The cheapest window stays the same, only the amounts change.": "The estimate adds supplier markup, grid fee, levies and VAT per kWh. Fixed monthly charges are not included. The cheapest window stays the same, only the amounts change.",
     "The new model reaches up to 240 h with an API key and adds a price range. The adapter never switches models on its own.": "The new model reaches up to 240 h with an API key and adds a price range. The adapter never switches models on its own.",
+    "This market is only available with the new forecast model. Please choose the new model.": "This market is only available with the new forecast model. Please choose the new model.",
     "Update interval (minutes)": "Update interval (minutes)",
     "Wait at most (days)": "Wait at most (days)",
     "Wholesale price (exchange, without fees and taxes)": "Wholesale price (exchange, without fees and taxes)",

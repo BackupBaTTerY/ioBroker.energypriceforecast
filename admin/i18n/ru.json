@@ -37,6 +37,7 @@
     "Surcharge per kWh, including VAT": "Надбавка за кВт·ч, включая НДС",
     "The estimate adds supplier markup, grid fee, levies and VAT per kWh. Fixed monthly charges are not included. The cheapest window stays the same, only the amounts change.": "Оценка добавляет наценку поставщика, сетевой тариф, сборы и НДС за кВт·ч. Ежемесячные фиксированные платежи не учитываются. Самое дешёвое окно не меняется, меняются только суммы.",
     "The new model reaches up to 240 h with an API key and adds a price range. The adapter never switches models on its own.": "Новая модель с API-ключом охватывает до 240 ч и добавляет диапазон цен. Адаптер никогда не переключает модель самостоятельно.",
+    "This market is only available with the new forecast model. Please choose the new model.": "Этот рынок доступен только в новой модели прогноза. Выберите новую модель.",
     "Update interval (minutes)": "Интервал обновления (минуты)",
     "Wait at most (days)": "Ждать не дольше (дней)",
     "Wholesale price (exchange, without fees and taxes)": "Биржевая цена (без сборов и налогов)",
