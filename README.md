@@ -73,6 +73,8 @@ history has been collected; an empty quality state is not a zero error.
 | Prices show | Wholesale price, household price estimate, or own tariff, see below. |
 | Postal code | For the estimate in Germany (required) and the Netherlands (optional). |
 | Factor, surcharge | For the own tariff. |
+| State with the prices | Optional. Published prices from another adapter or a script, see [Own price source](#own-price-source). |
+| State with tomorrow's prices, unit | For the own price source. |
 | Number of cheapest hours | 0 = off. See [Cheapest hours plan](#cheapest-hours-plan). |
 | Block length, block start | The repeating block the hours are picked in. 24 hours from 0 o'clock = every calendar day. |
 | Energy of one charge | In kWh, 0 = not set. For the amount one charge saves, see [Charge or wait](#charge-or-wait). Only with the new model. |
@@ -171,6 +173,46 @@ included, and the forecast-quality states always stay on the wholesale basis.
 A setting that cannot work (e.g. the German estimate without a postal code)
 falls back to the wholesale price and says so in the log.
 
+## Own price source
+
+The published prices this adapter passes on come from freely licensed sources.
+Those can be hours or days late, and for some markets there is none, so you
+only see the forecast. If another adapter or a script of yours has the
+published prices, name its state in the settings. Its prices then replace the
+forecast for every slot they cover; later hours stay the forecast. They are
+only read inside ioBroker and never sent anywhere.
+
+The state must hold a JSON list with a start and a value per slot, hourly or
+in quarter hours:
+
+```json
+[{ "start": "2027-01-02T00:00:00+01:00", "value": 0.105 }]
+```
+
+- `start` needs a time zone (`Z` or `+01:00`). `end` is optional.
+- The value is the **bare exchange price** of your market, in its currency and
+  without VAT and fees. Enter VAT and fees as your [own tariff](#household-price)
+  instead; they are then added to the forecast as well.
+- Choose the unit in the settings: per kWh, cents per kWh, or per MWh.
+- The Tibber adapter's `PricesToday.json` and `PricesTomorrow.json` can be
+  read too, one in each field. Their `energy` value is used, the price before
+  tax.
+
+`price.current`, `forecast.json`, the cheapest window (`price.bestWindow`),
+the cheapest hours plan and "charge or wait" use these prices.
+`price.currentSource` then says `own_source` and `price.publishedMissing` is
+`false`. The combined window, `combined.scoreNow` and the quality figures
+still come from the API and do not know your prices. Where the API has a
+published price, that one stays.
+
+The adapter compares your prices with the published ones, or with the
+forecast where there are none. Prices that cannot be right, for example in
+another unit or currency, are not used, and the log says why. The own price
+source does not work together with the household price estimate.
+
+[This script](#load-published-prices-from-entso-e) loads the prices from
+ENTSO-E.
+
 ## Cheapest hours plan
 
 The cheapest window is one contiguous stretch - right for a dishwasher. A heat
@@ -224,7 +266,7 @@ as it reaches.
 | State | Meaning |
 |---|---|
 | `price.current` | Price of the quarter hour (or hour, see the billing setting) that is running |
-| `price.currentSource` | `day_ahead` (published) or `forecast` |
+| `price.currentSource` | `day_ahead` (published), `own_source` (your [own price source](#own-price-source)) or `forecast` |
 | `price.publishedMissing` | `true` while the price for right now is only a forecast, i.e. the published price did not arrive. Always `true` in markets without published prices. |
 | `price.spikePossible` | `true` while the series marks a possible price spike on a coming evening, `false` when it marks none. See [Price spike hint](#price-spike-hint). |
 | `price.spikePeriods` | The marked stretches as `[{start, end}]`, soonest first; `[]` when there are none |
@@ -370,6 +412,59 @@ on({ id: 'energypriceforecast.0.chargeOrWait.active', change: 'ne' }, obj => {
 });
 ```
 
+### Load published prices from ENTSO-E
+
+For the [own price source](#own-price-source). You need a free account at the
+[ENTSO-E Transparency Platform](https://transparency.entsoe.eu) and an API
+token, which ENTSO-E grants on request. Enter the token and your area, then
+choose `0_userdata.0.dayAheadPrices` in the adapter settings with the unit
+"Per MWh". ENTSO-E gives prices in euro for most areas; the currency must be
+the one `price.current` shows.
+
+```js
+const TOKEN = 'your ENTSO-E token';
+const AREA = '10YNL----------L'; // Netherlands; the codes are in ENTSO-E's API guide
+const TARGET = '0_userdata.0.dayAheadPrices';
+
+function load() {
+    const day = new Date();
+    day.setUTCHours(0, 0, 0, 0);
+    const at = days => new Date(day.getTime() + days * 86400000).toISOString().slice(0, 10).replace(/-/g, '') + '0000';
+    const url = `https://web-api.tp.entsoe.eu/api?documentType=A44&in_Domain=${AREA}&out_Domain=${AREA}` +
+        `&periodStart=${at(-1)}&periodEnd=${at(2)}&securityToken=${TOKEN}`;
+    httpGet(url, { timeout: 30000 }, (error, response) => {
+        if (error || response.statusCode !== 200) {
+            log(`ENTSO-E: ${error || response.statusCode}`, 'warn');
+            return;
+        }
+        const prices = [];
+        const tag = (text, name) => (text.match(new RegExp(`<${name}>([^<]+)<`)) || [])[1];
+        for (const series of response.data.split('<TimeSeries>').slice(1)) {
+            // Some areas have a second auction; only the first one is the day-ahead price.
+            if ((tag(series, 'classificationSequence_AttributeInstanceComponent.position') || '1') !== '1') continue;
+            for (const period of series.split('<Period>').slice(1)) {
+                const step = tag(period, 'resolution') === 'PT15M' ? 900000 : 3600000;
+                const start = Date.parse(tag(period, 'start'));
+                const count = (Date.parse(tag(period, 'end')) - start) / step;
+                const points = {};
+                for (const point of period.split('<Point>').slice(1)) {
+                    points[tag(point, 'position')] = Number(tag(point, 'price.amount'));
+                }
+                let value;
+                for (let i = 0; i < count; i++) {
+                    value = points[i + 1] ?? value; // ENTSO-E leaves out a price that repeats
+                    prices.push({ start: new Date(start + i * step).toISOString(), value });
+                }
+            }
+        }
+        if (prices.length) setState(TARGET, JSON.stringify(prices), true);
+    });
+}
+
+createState(TARGET, '[]', { type: 'string', role: 'json' }, load);
+schedule('7 5,35 * * * *', load);
+```
+
 ## Feedback
 
 The adapter is in testing. Feedback is collected in the
@@ -383,6 +478,11 @@ The adapter is in testing. Feedback is collected in the
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### **WORK IN PROGRESS**
+
+- New: own price source. Published prices from another adapter or a script replace the forecast for the hours they cover, also in the cheapest window, the cheapest hours plan and "charge or wait". Useful when the published prices arrive late, and in markets without published prices
+- New example script: load published prices from ENTSO-E
 
 ### 0.4.0 (2027-01-01)
 
