@@ -237,6 +237,73 @@ tests.integration(path.join(__dirname, '..'), {
             });
         });
 
+        suite('own price source', getHarness => {
+            it('uses prices from another state, follows its changes and refuses a wrong unit', async function () {
+                this.timeout(90_000);
+                const harness = getHarness();
+                const source = '0_userdata.0.dayAheadPrices';
+                // EE never has published prices, so there is always a forecast
+                // to replace - and a level to stay close to.
+                const url =
+                    'https://api.energypriceforecast.eu/api/v2/iobroker/prices?country=ee&hours=48&mode=mixed&resolution=15m';
+                const { entries } = await (await fetch(url)).json();
+                const covered = entries.slice(0, 40);
+                /** @param {(value: number) => number} change */
+                const own = change =>
+                    JSON.stringify(covered.map(e => ({ start: e.start, end: e.end, value: change(e.value) })));
+                await harness.objects.setObjectAsync(source, {
+                    type: 'state',
+                    common: { name: 'test', type: 'string', role: 'json', read: true, write: true },
+                    native: {},
+                });
+                await harness.states.setStateAsync(source, { val: own(value => value + 0.01), ack: true });
+                await harness.changeAdapterConfig('energypriceforecast', {
+                    native: {
+                        market: 'EE',
+                        forecastModel: 'new',
+                        horizonHours: 48,
+                        windowHours: 4,
+                        intervalMinutes: 120,
+                        ownPriceSource: source,
+                    },
+                });
+                await harness.startAdapterAndWait();
+                await new Promise(resolve => setTimeout(resolve, 15_000));
+
+                const state = async id => (await harness.states.getStateAsync(`energypriceforecast.0.${id}`))?.val;
+                const series = async () => JSON.parse(String(await state('forecast.json')));
+                const at = (list, start) => list.find(e => Date.parse(e.start) === Date.parse(start));
+                const probe = covered[20];
+
+                expect(await state('info.connection')).to.equal(true);
+                expect(await state('price.currentSource')).to.equal('own_source');
+                expect(await state('price.publishedMissing')).to.equal(false);
+                let list = await series();
+                expect(at(list, probe.start).source).to.equal('own_source');
+                expect(at(list, probe.start).value).to.be.closeTo(probe.value + 0.01, 0.0001);
+                expect(list[list.length - 1].source).to.equal('forecast');
+                expect(Date.parse(String(await state('forecast.lastDayAheadSlot')))).to.equal(
+                    Date.parse(covered[covered.length - 1].end),
+                );
+                const start = Date.parse(String(await state('price.bestWindow.start')));
+                const end = Date.parse(String(await state('price.bestWindow.end')));
+                expect(end - start).to.equal(4 * 3_600_000);
+
+                // A change shows up without waiting for the next poll.
+                await harness.states.setStateAsync(source, { val: own(value => value + 0.02), ack: true });
+                await new Promise(resolve => setTimeout(resolve, 5_000));
+                list = await series();
+                expect(at(list, probe.start).value).to.be.closeTo(probe.value + 0.02, 0.0001);
+
+                // EUR/MWh while the settings say EUR/kWh: back to the forecast.
+                await harness.states.setStateAsync(source, { val: own(value => value * 1000), ack: true });
+                await new Promise(resolve => setTimeout(resolve, 5_000));
+                list = await series();
+                expect(at(list, probe.start).source).to.equal('forecast');
+                expect(await state('price.currentSource')).to.equal('forecast');
+            });
+        });
+
         suite('a market of the new model only, with the current model', getHarness => {
             it('asks for nothing and stays disconnected', async function () {
                 this.timeout(60_000);

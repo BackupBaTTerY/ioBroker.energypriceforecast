@@ -375,6 +375,80 @@
             "lg": 4,
             "xl": 4
         },
+        "ownPriceHeader": {
+            "type": "header",
+            "text": "Own price source",
+            "size": 4,
+            "newLine": true
+        },
+        "ownPriceHint": {
+            "type": "staticText",
+            "text": "Published prices sometimes arrive late or not at all. If another adapter or a script already provides them, the adapter can use them instead of the forecast for those hours. Needed is the bare exchange price of the market, without VAT and fees.",
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12,
+            "newLine": true
+        },
+        "ownPriceSource": {
+            "type": "objectId",
+            "label": "State with the prices",
+            "help": "JSON list with start and value, e.g. from a script or PricesToday.json of the Tibber adapter. Leave empty to switch it off.",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4,
+            "newLine": true
+        },
+        "ownPriceSourceTomorrow": {
+            "type": "objectId",
+            "label": "State with tomorrow's prices (optional)",
+            "help": "Only if your source keeps tomorrow in a state of its own",
+            "hidden": "!data.ownPriceSource",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "ownPriceUnit": {
+            "type": "select",
+            "label": "Unit of these prices",
+            "help": "In the currency of the market, the one price.current shows",
+            "options": [
+                {
+                    "label": "Per kWh, e.g. 0.105 EUR/kWh",
+                    "value": "main"
+                },
+                {
+                    "label": "Cents per kWh, e.g. 10.5 ct/kWh",
+                    "value": "cent"
+                },
+                {
+                    "label": "Per MWh, e.g. 105 EUR/MWh",
+                    "value": "mwh"
+                }
+            ],
+            "hidden": "!data.ownPriceSource",
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "ownPriceEstimateHint": {
+            "type": "staticText",
+            "text": "The own price source cannot be combined with the household price estimate. Choose the wholesale price or your own tariff.",
+            "hidden": "!data.ownPriceSource || data.priceBasis !== 'estimate'",
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12,
+            "newLine": true
+        },
         "planHeader": {
             "type": "header",
             "text": "Cheapest hours plan",

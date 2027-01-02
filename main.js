@@ -24,6 +24,7 @@ const {
     serializeAdvice,
     parseState,
 } = require('./lib/chargeOrWait');
+const { UNIT_FACTORS, parseOwnPrices, mergeOwnPrices, checkOwnPrices, bestWindow } = require('./lib/ownPrices');
 const { blockContaining, floorQuarter, untilNextQuarter, isTimeZone } = require('./lib/time');
 const { version } = require('./package.json');
 
@@ -53,6 +54,9 @@ const MAX_CHARGE_ENERGY_KWH = 200;
 const MIN_MAX_WAIT_DAYS = 2;
 const MAX_MAX_WAIT_DAYS = 9;
 const DEFAULT_MAX_WAIT_DAYS = 5;
+// The own price source may be two states (today and tomorrow) written right
+// after each other; both are read once things have settled.
+const OWN_PRICES_DELAY_MS = 2_000;
 
 /**
  * @param {unknown} value
@@ -84,6 +88,16 @@ class EnergyPriceForecast extends utils.Adapter {
         this.staleNoted = false;
         /** the last poll's responses, with the user's formula applied */
         this.last = { summary: undefined, prices: undefined };
+        /** the same responses as the API sent them, to mix the own prices into */
+        this.raw = { summary: undefined, prices: undefined };
+        /** the user's own day-ahead prices, [] while there are none */
+        this.ownSlots = [];
+        this.ownTimer = null;
+        /** the last problem with the own price source, said once */
+        this.ownProblem = null;
+        this.ownOffsetNoted = false;
+        /** the cheapest window last shown, when it is picked here */
+        this.ownWindow = null;
         /** the cheapest-hours plan of the running block */
         this.plan = null;
         this.planWarned = false;
@@ -93,6 +107,7 @@ class EnergyPriceForecast extends utils.Adapter {
         /** whether the spike states exist; undefined until the first series arrived */
         this.spikeStates = undefined;
         this.on('ready', this.onReady.bind(this));
+        this.on('stateChange', this.onStateChange.bind(this));
         this.on('unload', this.onUnload.bind(this));
     }
 
@@ -160,6 +175,7 @@ class EnergyPriceForecast extends utils.Adapter {
                 ),
             },
             retail,
+            own: this.ownPriceSettings(retail),
             // Decrypted by js-controller, see encryptedNative in io-package.json.
             apiKey: String(this.config.apiKey || '').trim(),
             userAgent: `ioBroker.energypriceforecast/${version}`,
@@ -173,6 +189,16 @@ class EnergyPriceForecast extends utils.Adapter {
             ) * 60_000;
 
         await this.createObjects();
+        if (this.settings.own) {
+            // A window that is running outlasts a restart.
+            const [start, end, average] = await Promise.all(
+                ['start', 'end', 'average'].map(key => this.getStateAsync(`price.bestWindow.${key}`)),
+            );
+            this.ownWindow = { start: start?.val, end: end?.val, average_value: average?.val };
+            for (const id of this.settings.own.ids) {
+                await this.subscribeForeignStatesAsync(id);
+            }
+        }
         if (this.settings.plan) {
             // A plan is kept for its whole block, across restarts too.
             this.plan = parsePlan((await this.getStateAsync(PLAN_JSON_ID))?.val);
@@ -183,6 +209,33 @@ class EnergyPriceForecast extends utils.Adapter {
         }
         await this.poll();
         this.scheduleTick();
+    }
+
+    /**
+     * @param {{basis: string}} retail the price basis in use
+     * @returns {{ids: string[], unit: string}|null} null without a usable own price source
+     */
+    ownPriceSettings(retail) {
+        const ids = [this.config.ownPriceSource, this.config.ownPriceSourceTomorrow]
+            .map(id => String(id || '').trim())
+            .filter((id, index, all) => id && all.indexOf(id) === index);
+        if (!ids.length) {
+            return null;
+        }
+        if (ids.some(id => id.startsWith(`${this.namespace}.`))) {
+            this.log.warn('The own price source must not be a state of this instance. It is not used.');
+            return null;
+        }
+        if (retail.basis === 'estimate') {
+            // The estimate arrives ready-made; which part of it is the
+            // exchange price is not known here.
+            this.log.warn(
+                'The own price source cannot be combined with the household price estimate and is not used. Choose the wholesale price or your own tariff.',
+            );
+            return null;
+        }
+        const unit = String(this.config.ownPriceUnit);
+        return { ids, unit: unit in UNIT_FACTORS ? unit : 'main' };
     }
 
     /**
@@ -292,7 +345,7 @@ class EnergyPriceForecast extends utils.Adapter {
     async poll() {
         this.pollTimer = null;
         try {
-            let summary = await fetchSummary(this.settings);
+            const summary = await fetchSummary(this.settings);
             let prices;
             try {
                 prices = await fetchPrices(this.settings);
@@ -304,21 +357,16 @@ class EnergyPriceForecast extends utils.Adapter {
             await this.checkApiKey(summary.meta?.api_key_state);
             this.lastModelProblem = null;
             this.noteStale(summary.source?.price);
-            const { retail, model } = this.settings;
-            if (retail.basis === 'formula') {
-                ({ summary, prices } = applyFormula(summary, prices, retail.factor, retail.surcharge));
-            }
             // A failed series request keeps the last series: it still covers
             // the present, which is all the quarter-hour refresh needs.
-            this.last = { summary, prices: prices || this.last.prices };
+            this.raw = { summary, prices: prices || this.raw.prices };
+            await this.readOwnPrices();
+            this.applySettings();
             if (prices) {
                 await this.syncSpikeObjects(prices);
             }
             this.warnAboutPlanBlock(summary.meta?.used_horizon_hours);
-            await this.writeValues({
-                ...extractValues(summary, prices, retail, model),
-                ...this.valuesForNow(Date.now()),
-            });
+            await this.writeAll(!!prices);
             await this.setState('info.connection', true, true);
         } catch (error) {
             if (error instanceof ApiError && error.modelProblem) {
@@ -338,6 +386,112 @@ class EnergyPriceForecast extends utils.Adapter {
         } finally {
             this.pollTimer = this.setTimeout(() => this.poll(), this.intervalMs + Math.random() * MAX_JITTER_MS);
         }
+    }
+
+    /**
+     * The responses as the states show them: the own prices mixed in first,
+     * then the user's formula over all of it.
+     */
+    applySettings() {
+        const { retail } = this.settings;
+        let { summary, prices } = this.raw;
+        prices = mergeOwnPrices(prices, this.ownSlots);
+        if (retail.basis === 'formula') {
+            ({ summary, prices } = applyFormula(summary, prices, retail.factor, retail.surcharge));
+        }
+        this.last = { summary, prices };
+    }
+
+    /**
+     * @param {boolean} withSeries whether the states of the price series are due as well
+     */
+    async writeAll(withSeries) {
+        const { retail, model } = this.settings;
+        const { summary, prices } = this.last;
+        await this.writeValues({
+            ...extractValues(summary, withSeries ? prices : undefined, retail, model),
+            ...this.valuesForNow(Date.now()),
+        });
+    }
+
+    /**
+     * Reads the own price source and decides whether it can be used. A source
+     * that cannot is left out entirely, so the forecast stands in its place.
+     */
+    async readOwnPrices() {
+        const { own } = this.settings;
+        if (!own) {
+            return;
+        }
+        const slots = [];
+        let problem = null;
+        for (const id of own.ids) {
+            let state;
+            try {
+                state = await this.getForeignStateAsync(id);
+            } catch (error) {
+                problem = `${id} could not be read: ${error.message}`;
+                continue;
+            }
+            if (!state) {
+                problem = `${id} does not exist or has no value yet.`;
+                continue;
+            }
+            const found = parseOwnPrices(state.val, own.unit);
+            if (found) {
+                slots.push(...found);
+            } else {
+                problem = `${id} does not contain a price list. Expected is JSON like [{"start": "2027-01-02T00:00:00+01:00", "value": 0.105}].`;
+            }
+        }
+        const unit = this.raw.summary?.price?.unit;
+        const currency = typeof unit === 'string' ? unit.split('/')[0] : undefined;
+        const check = checkOwnPrices(this.raw.prices, slots, currency);
+        if (check.problem === 'published') {
+            problem =
+                'its prices differ from the published ones. It must be the bare exchange price of this market, without VAT and fees.';
+        } else if (check.problem === 'level') {
+            problem = `its prices are nowhere near the forecast. Check the unit in the settings; the currency must be ${currency}.`;
+        }
+        this.ownSlots = check.problem ? [] : slots;
+        if (check.offset !== null && !this.ownOffsetNoted) {
+            this.ownOffsetNoted = true;
+            this.log.warn(
+                `The own price source is ${check.offset.toFixed(3)} ${unit} above the forecast. That can be right. If it contains VAT or fees, use one without them and enter those as your own tariff.`,
+            );
+        }
+        if (problem !== this.ownProblem) {
+            this.ownProblem = problem;
+            if (problem) {
+                this.log.warn(`Own price source: ${problem}`);
+            } else {
+                this.log.info('The own price source can be used again.');
+            }
+        }
+    }
+
+    /**
+     * New prices in the own source show up at once, not with the next poll.
+     *
+     * @param {string} id
+     * @param {ioBroker.State|null|undefined} state
+     */
+    onStateChange(id, state) {
+        if (!state || !this.settings?.own?.ids.includes(id) || this.ownTimer) {
+            return;
+        }
+        this.ownTimer = this.setTimeout(async () => {
+            this.ownTimer = null;
+            try {
+                if (this.raw.summary && this.raw.prices) {
+                    await this.readOwnPrices();
+                    this.applySettings();
+                    await this.writeAll(true);
+                }
+            } catch (error) {
+                this.log.warn(`Own price source not applied: ${error.stack || error}`);
+            }
+        }, OWN_PRICES_DELAY_MS);
     }
 
     /**
@@ -407,11 +561,29 @@ class EnergyPriceForecast extends utils.Adapter {
      * @returns {Record<string, any>}
      */
     valuesForNow(nowMs) {
-        const { summary, prices } = this.last;
+        const { prices } = this.last;
+        let { summary } = this.last;
         if (!summary) {
             return {};
         }
-        const values = liveValues(summary, prices, nowMs);
+        const values = {};
+        if (this.ownSlots.length && prices) {
+            // The API picked its window without these prices.
+            this.ownWindow = bestWindow(
+                new Slots(prices.entries),
+                this.settings.windowHours,
+                floorQuarter(nowMs),
+                this.ownWindow,
+            );
+            summary = { ...summary, price: { ...summary.price, best_window: this.ownWindow } };
+            values['price.bestWindow.start'] = this.ownWindow?.start ?? null;
+            values['price.bestWindow.end'] = this.ownWindow?.end ?? null;
+            values['price.bestWindow.average'] = this.ownWindow?.average_value ?? null;
+        } else if (this.settings.own) {
+            // Should the own prices arrive while this one is running, it stays.
+            this.ownWindow = summary.price?.best_window ?? null;
+        }
+        Object.assign(values, liveValues(summary, prices, nowMs));
         const { plan } = this.settings;
         if (plan && prices) {
             // Blocks follow the market's clock, not the host's: many hosts
@@ -526,6 +698,9 @@ class EnergyPriceForecast extends utils.Adapter {
             }
             if (this.tickTimer) {
                 this.clearTimeout(this.tickTimer);
+            }
+            if (this.ownTimer) {
+                this.clearTimeout(this.ownTimer);
             }
         } finally {
             callback();
