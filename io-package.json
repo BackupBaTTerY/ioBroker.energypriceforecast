@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "energypriceforecast",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "news": {
+            "0.5.0": {
+                "en": "New: own price source. Published prices from another adapter or a script replace the forecast for the hours they cover, also in the cheapest window, the plan and \"charge or wait\"; example script for ENTSO-E in the README",
+                "de": "Neu: eigene Preisquelle. Veröffentlichte Preise aus einem anderen Adapter oder einem Skript ersetzen die Prognose für die Stunden, die sie abdecken, auch im günstigsten Fenster, im Plan und bei „Laden oder warten“; Beispielskript für ENTSO-E in der README",
+                "ru": "Новое: собственный источник цен. Опубликованные цены из другого адаптера или скрипта заменяют прогноз для часов, которые они охватывают, в том числе в самом дешёвом окне, в плане и в «заряжать или ждать»; пример скрипта для ENTSO-E в README",
+                "pt": "Novo: fonte de preços própria. Os preços publicados de outro adaptador ou de um script substituem a previsão nas horas que abrangem, também na janela mais barata, no plano e em \"carregar ou esperar\"; script de exemplo para a ENTSO-E no README",
+                "nl": "Nieuw: eigen prijsbron. Gepubliceerde prijzen uit een andere adapter of een script vervangen de voorspelling voor de uren die ze dekken, ook in het goedkoopste venster, het plan en \"laden of wachten\"; voorbeeldscript voor ENTSO-E in de README",
+                "fr": "Nouveau : source de prix personnelle. Les prix publiés d'un autre adaptateur ou d'un script remplacent la prévision pour les heures qu'ils couvrent, aussi dans la fenêtre la moins chère, le plan et « charger ou attendre » ; exemple de script pour ENTSO-E dans le README",
+                "it": "Novità: fonte prezzi propria. I prezzi pubblicati di un altro adattatore o di uno script sostituiscono la previsione per le ore che coprono, anche nella finestra più economica, nel piano e in \"caricare o aspettare\"; script di esempio per ENTSO-E nel README",
+                "es": "Nuevo: fuente de precios propia. Los precios publicados de otro adaptador o de un script sustituyen la previsión en las horas que cubren, también en la ventana más barata, el plan y \"cargar o esperar\"; script de ejemplo para ENTSO-E en el README",
+                "pl": "Nowość: własne źródło cen. Opublikowane ceny z innego adaptera lub skryptu zastępują prognozę dla godzin, które obejmują, także w najtańszym oknie, w planie i w „ładować czy czekać”; przykładowy skrypt dla ENTSO-E w README",
+                "uk": "Нове: власне джерело цін. Опубліковані ціни з іншого адаптера або скрипту замінюють прогноз для годин, які вони охоплюють, також у найдешевшому вікні, у плані та в «заряджати чи чекати»; приклад скрипту для ENTSO-E у README",
+                "zh-cn": "新增：自有电价来源。来自其他适配器或脚本的已公布电价会替换其覆盖时段的预测，也用于最便宜时段、计划和“充电还是等待”；README 中有 ENTSO-E 示例脚本"
+            },
             "0.4.0": {
                 "en": "New with the new forecast model: \"charge or wait\" says whether a later, cheaper charging window is worth waiting for, with new states under chargeOrWait and two new settings; new markets Estonia, Ireland, Latvia and Lithuania",
                 "de": "Neu mit dem neuen Prognosemodell: „Laden oder warten“ sagt, ob sich das Warten auf ein späteres, günstigeres Ladefenster lohnt, mit neuen Datenpunkten unter chargeOrWait und zwei neuen Einstellungen; neue Märkte Estland, Irland, Lettland und Litauen",
@@ -80,19 +93,6 @@
                 "pl": "Nazwy stanów we wszystkich jedenastu językach admina; stany ceny dla gospodarstw istnieją tylko dla wybranej podstawy ceny; brak pustych wartości liczbowych poza oknem",
                 "uk": "Назви станів усіма одинадцятьма мовами адмінки; стани ціни для домогосподарств існують лише для вибраної основи; немає порожніх числових значень поза вікном",
                 "zh-cn": "状态名称支持全部十一种管理界面语言；家庭电价状态只在所选价格依据下存在；时段之外不再有空数值"
-            },
-            "0.1.1": {
-                "en": "First release published from GitHub Actions with npm provenance; translations in the short i18n format; updated test tooling",
-                "de": "Erste Veröffentlichung über GitHub Actions mit npm-Herkunftsnachweis; Übersetzungen im kurzen i18n-Format; aktualisierte Testwerkzeuge",
-                "ru": "Первый выпуск, опубликованный через GitHub Actions с подтверждением происхождения npm; переводы в коротком формате i18n; обновлены средства тестирования",
-                "pt": "Primeira versão publicada via GitHub Actions com proveniência npm; traduções no formato i18n curto; ferramentas de teste atualizadas",
-                "nl": "Eerste release gepubliceerd via GitHub Actions met npm-herkomstbewijs; vertalingen in het korte i18n-formaat; testtools bijgewerkt",
-                "fr": "Première version publiée via GitHub Actions avec provenance npm ; traductions au format i18n court ; outils de test mis à jour",
-                "it": "Prima versione pubblicata tramite GitHub Actions con provenienza npm; traduzioni nel formato i18n breve; strumenti di test aggiornati",
-                "es": "Primera versión publicada mediante GitHub Actions con procedencia npm; traducciones en el formato i18n corto; herramientas de prueba actualizadas",
-                "pl": "Pierwsze wydanie opublikowane przez GitHub Actions z potwierdzeniem pochodzenia npm; tłumaczenia w krótkim formacie i18n; zaktualizowane narzędzia testowe",
-                "uk": "Перший випуск, опублікований через GitHub Actions із підтвердженням походження npm; переклади в короткому форматі i18n; оновлено засоби тестування",
-                "zh-cn": "首个通过 GitHub Actions 发布并带有 npm 来源证明的版本；翻译改为简短 i18n 格式；更新测试工具"
             }
         },
         "titleLang": {

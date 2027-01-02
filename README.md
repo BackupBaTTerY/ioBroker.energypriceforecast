@@ -479,7 +479,7 @@ The adapter is in testing. Feedback is collected in the
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.5.0 (2027-01-02)
 
 - New: own price source. Published prices from another adapter or a script replace the forecast for the hours they cover, also in the cheapest window, the cheapest hours plan and "charge or wait". Useful when the published prices arrive late, and in markets without published prices
 - New example script: load published prices from ENTSO-E
